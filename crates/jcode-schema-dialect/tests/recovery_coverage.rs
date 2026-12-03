@@ -155,14 +155,11 @@ fn no_dialect_treats_an_operational_failure_as_a_schema_rejection() {
 /// Runtimes that own a provider request path, and whether each is expected to
 /// recover from a schema rejection.
 ///
-/// Per-runtime rather than per-dialect, because dialects are shared: the
-/// Antigravity runtime dispatches to the `gemini` dialect too, so a
-/// dialect-keyed check stays green even when the *native* Gemini route loses its
-/// recovery. That flaw was found by unwiring the native route and watching an
-/// earlier version of this test pass anyway.
+/// The managed Antigravity CLI owns its request schemas and retries. Native
+/// Gemini still owns the generateContent request and its recovery path.
 const RUNTIME_RECOVERY_EXPECTATIONS: &[(&str, bool)] = &[
     ("../jcode-provider-gemini-runtime/src/lib.rs", true),
-    ("../jcode-provider-antigravity-runtime/src/lib.rs", true),
+    ("../jcode-provider-antigravity-runtime/src/lib.rs", false),
     // Learns without retrying: this path owns its own retry and backoff, so a
     // second retry inside it would double attempts against a possibly
     // rate-limited endpoint. Learning still turns "every request fails until a

@@ -57,6 +57,10 @@ impl Provider for AccountRoutingStreamProvider {
 
 struct AccountRoutingFixtureCleanup;
 
+fn with_remote_quota_test_env(test: impl FnOnce()) {
+    crate::usage::with_remote_account_usage_test(|| with_clean_provider_test_env(test));
+}
+
 struct RemoteQuotaCleanup;
 
 impl Drop for RemoteQuotaCleanup {
@@ -77,7 +81,7 @@ fn exhausted_account_snapshot(label: &str) -> jcode_protocol::AccountUsageSnapsh
 
 #[test]
 fn account_router_skips_known_exhausted_alternates_without_runtime_errors() {
-    with_clean_provider_test_env(|| {
+    with_remote_quota_test_env(|| {
         let runtime = enter_test_runtime();
         let _guard = runtime.enter();
         let (provider, _, _cleanup) = account_routing_fixture(&[]);
@@ -96,7 +100,7 @@ fn account_router_skips_known_exhausted_alternates_without_runtime_errors() {
 
 #[test]
 fn bound_account_router_checks_known_quota_before_sending_in_both_modes() {
-    with_clean_provider_test_env(|| {
+    with_remote_quota_test_env(|| {
         enter_test_runtime().block_on(async {
             for split in [false, true] {
                 let (provider, attempts, _cleanup) = account_routing_fixture(&[]);
@@ -641,7 +645,7 @@ fn auto_subscription_failure_is_pinned_before_any_api_spending() {
 
 #[test]
 fn auto_initial_account_skips_known_quota_before_sending_in_both_modes() {
-    with_clean_provider_test_env(|| {
+    with_remote_quota_test_env(|| {
         enter_test_runtime().block_on(async {
             for split in [false, true] {
                 let (provider, attempts, _cleanup) = account_routing_fixture(&[]);
@@ -674,7 +678,7 @@ fn auto_initial_account_skips_known_quota_before_sending_in_both_modes() {
 
 #[test]
 fn auto_initial_anthropic_account_skips_weekly_quota_without_cooldown() {
-    with_clean_provider_test_env(|| {
+    with_remote_quota_test_env(|| {
         let runtime = enter_test_runtime();
         let _guard = runtime.enter();
         let (provider, attempts, _cleanup) = account_routing_fixture(&[]);
@@ -707,12 +711,14 @@ fn auto_initial_anthropic_account_skips_weekly_quota_without_cooldown() {
         *provider.anthropic.write().unwrap() = Some(original.clone());
         let _quota_cleanup = RemoteQuotaCleanup;
         crate::usage::set_remote_account_usage(
-            vec![serde_json::from_value(serde_json::json!({
-                "label": "claude-otter", "exhausted": false,
-                "five_hour_ratio": 0.1, "seven_day_ratio": 1.0,
-                "resets_at": "2999-01-01T00:00:00Z"
-            }))
-            .unwrap()],
+            vec![
+                serde_json::from_value(serde_json::json!({
+                    "label": "claude-otter", "exhausted": false,
+                    "five_hour_ratio": 0.1, "seven_day_ratio": 1.0,
+                    "resets_at": "2999-01-01T00:00:00Z"
+                }))
+                .unwrap(),
+            ],
             vec![],
         );
         provider
@@ -735,7 +741,7 @@ fn auto_initial_anthropic_account_skips_weekly_quota_without_cooldown() {
 
 #[test]
 fn auto_initial_quota_routing_preserves_pins_disabled_failover_and_pool_boundaries() {
-    with_clean_provider_test_env(|| {
+    with_remote_quota_test_env(|| {
         let runtime = enter_test_runtime();
         let _guard = runtime.enter();
         for case in ["pinned", "api", "disabled", "no-ready", "excluded-targets"] {
@@ -768,7 +774,8 @@ fn auto_initial_quota_routing_preserves_pins_disabled_failover_and_pool_boundari
                 pool.members.retain(|member| {
                     !matches!(member.as_str(), "openai:openai-fox" | "openai:openai-panda")
                 });
-                pool.excluded.extend(["openai:openai-fox".into(), "openai:openai-panda".into()]);
+                pool.excluded
+                    .extend(["openai:openai-fox".into(), "openai:openai-panda".into()]);
             }
             pool.save().unwrap();
             provider

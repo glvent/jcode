@@ -201,6 +201,25 @@ pub fn remote_account_banked_resets(
     })
 }
 
+/// Remote mode lasts for the lifetime of a client process. Give its tests the
+/// same lifetime without redirecting other tests' local account reads.
+#[cfg(test)]
+pub(crate) fn with_remote_account_usage_test(test: impl FnOnce()) {
+    const CHILD: &str = "JCODE_REMOTE_USAGE_TEST";
+    let thread = std::thread::current();
+    let name = thread.name().expect("named test thread");
+    if std::env::var(CHILD).as_deref() == Ok(name) {
+        test();
+        return;
+    }
+    let status = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name, "--nocapture"])
+        .env(CHILD, name)
+        .status()
+        .expect("run remote account test process");
+    assert!(status.success(), "{name}: {status}");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,16 +246,18 @@ mod tests {
 
     #[test]
     fn connection_reset_is_not_an_empty_authoritative_response() {
-        clear_remote_account_usage();
-        assert!(!remote_account_usage_received());
-        assert!(matches!(
-            cached(MultiAccountProviderKind::OpenAI, "local"),
-            Some(None)
-        ));
-        set_remote_account_usage(Vec::new(), Vec::new());
-        assert!(remote_account_usage_received());
-        clear_remote_account_usage();
-        assert!(!remote_account_usage_received());
+        crate::usage::with_remote_account_usage_test(|| {
+            clear_remote_account_usage();
+            assert!(!remote_account_usage_received());
+            assert!(matches!(
+                cached(MultiAccountProviderKind::OpenAI, "local"),
+                Some(None)
+            ));
+            set_remote_account_usage(Vec::new(), Vec::new());
+            assert!(remote_account_usage_received());
+            clear_remote_account_usage();
+            assert!(!remote_account_usage_received());
+        });
     }
 
     #[test]
