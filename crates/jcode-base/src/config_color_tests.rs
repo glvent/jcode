@@ -56,12 +56,6 @@ fn configured_colors_survive_a_real_config_file_round_trip() {
         "config summary should report customized roles: {summary}"
     );
 
-    // A typo must be skipped, never fatal, and must not take valid entries with
-    // it: losing a whole palette to one bad line would be the worst outcome.
-    // The palette-side half of that contract is asserted in `jcode-tui-style`
-    // (`from_pairs_reports_errors_without_dropping_valid_entries`), which owns
-    // the parsing; here we only require the config layer to keep both entries
-    // and stay loadable.
     std::fs::write(
         &path,
         "[display.colors]\nerror = \"nonsense\"\nai = \"#ffaa00\"\n",

@@ -52,7 +52,7 @@ fn configured_windows_terminal_precedes_shared_fallback_candidates() {
 fn cmd_only_fallback_builds_the_windows_start_command_with_runtime_identity() {
     let command = TerminalCommand::new(
         r"C:\Program Files\jcode\jcode.exe",
-        vec!["--fresh-spawn".into(), "--resume".into(), "ses_cmd".into()],
+        vec!["--resume".into(), "ses_cmd".into(), "repl".into()],
     )
     .title("cmd fallback")
     .runtime_env(vec![("JCODE_SOCKET".into(), r"C:\connected.sock".into())]);

@@ -114,63 +114,8 @@ EVENTS COMMANDS (events: prefix):
   events:subscribe         - Subscribe to all events (streaming)
   events:subscribe:<types> - Subscribe filtered (e.g. status_change,member_change)
 
-CLIENT COMMANDS (client: prefix):
-  client:state             - Get TUI state
-  client:picker            - Get live inline picker state (filter/counts/visible rows)
-  client:picker:<n>        - Get live inline picker state with n-row render window
-  client:model-picker      - Materialize source-of-truth TUI model picker entries/routes
-  client:model-picker:<n>  - Materialize TUI model picker with n-row/route sample limit
-  client:frame             - Get latest visual debug frame (JSON)
-  client:frame-normalized  - Get normalized frame (for diffs)
-  client:screen            - Dump visual debug to file
-  client:layout            - Get latest layout JSON
-  client:margins           - Get layout margins JSON
-  client:widgets           - Get info widget summary/placements
-  client:render-stats      - Get render timing + order + draw-call attribution JSON
-  client:draw-stats [n]    - Get per-draw attribution history (render_ms, changed cells)
-  client:render-order      - Get render order list
-  client:anomalies         - Get latest visual debug anomalies
-  client:theme             - Get palette snapshot
-  client:mermaid:stats     - Get mermaid render/cache stats
-  client:mermaid:memory    - Mermaid memory profile (RSS + cache estimates)
-  client:mermaid:memory-bench [n] - Synthetic Mermaid memory benchmark
-  client:mermaid:flicker-bench [n] - Benchmark viewport protocol churn / flicker risk
-  client:image-scroll-bench [imgs] [frames] [visible] - Benchmark inline-image scroll latency (stat syscalls + fit-state rebuilds)
-  client:mermaid:ui-bench[:<j>] - Benchmark live Mermaid UI render path
-  client:mermaid:cache     - List mermaid cache entries
-  client:mermaid:state     - Get image state (resize modes)
-  client:mermaid:test      - Render test diagram
-  client:mermaid:scroll    - Run scroll simulation test
-  client:mermaid:render <c> - Render arbitrary mermaid
-  client:mermaid:evict     - Clear mermaid cache
-  client:markdown:stats    - Get markdown render stats
-  client:markdown:memory   - Markdown highlight cache memory estimate
-  client:memory            - Aggregate client memory profile
-  client:memory-history    - Recent client process memory samples
-  client:allocator         - Get the target TUI client's allocator stats
-  client:allocator:purge   - Release the target TUI client's retained heap
-  client:flicker-frames [n] - Recent frame-stability / flicker records
-  client:slow-frames [n]  - Recent slow-frame records
-  client:overlay:on/off    - Toggle overlay boxes
-  client:input             - Get current input buffer
-  client:set_input:<text>  - Set input buffer
-  client:keys:<keyspec>    - Inject key events
-  client:message:<text>    - Inject and submit message
-  client:inject:<role>:<t> - Inject display message (no send)
-  client:scroll:<dir>      - Scroll (up/down/top/bottom)
-  client:scroll-test[:<j>] - Run offscreen scroll+diagram test
-  client:scroll-suite[:<j>] - Run scroll+diagram test suite
-  client:side-panel-latency[:<j>] - Benchmark headless side-panel input->frame latency
-  client:side-panel:stats  - Current side-panel debug snapshot, including live Mermaid utilization
-  client:diagram-pane:stats - Current pinned diagram pane snapshot, including live Mermaid utilization
-  client:wait              - Check if processing
-  client:history           - Get display messages
-  client:help              - Client command help
-
-
 Examples:
   {"type":"debug_command","id":1,"command":"state"}
-  {"type":"debug_command","id":2,"command":"client:frame"}
   {"type":"debug_command","id":4,"command":"set_provider:openai","session_id":"..."}
   {"type":"debug_command","id":5,"command":"swarm:info:/home/user/project"}"#
         .to_string()

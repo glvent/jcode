@@ -19,12 +19,6 @@ pub(in crate::server) fn resolve_swarm_spawn_effort(
 /// `agents.swarm_effort` sets one.
 pub(in crate::server) const DEFAULT_SWARM_WORKER_EFFORT: &str = "low";
 
-/// Spawn mode for one swarm spawn. An explicit per-call mode wins, except
-/// `auto`: a model passing `auto` expresses no preference, so the user's
-/// configured `agents.swarm_spawn_mode` (inline by default) decides. Without
-/// this, `auto` tried a visible window first and, from terminals jcode cannot
-/// target (VS Code, Cursor), opened a separate terminal app instead of the
-/// inline gallery the user configured. Configuring `auto` still works.
 pub(in crate::server) fn resolve_swarm_spawn_mode(
     requested: Option<SwarmSpawnMode>,
     configured: SwarmSpawnMode,

@@ -23,123 +23,11 @@ impl Config {
 # Location: ~/.jcode/config.toml
 #
 # Environment variables override these settings.
-# Run `/config` in jcode to see current settings.
 
 [cloud]
 # Scoped local resource access after handoff, in seconds (default: 24 hours).
 # Set to 0 to disable. Disconnecting or switching sessions still revokes access.
 local_access_seconds = 86400
-
-[keybindings]
-# Scroll keys (vim-style by default)
-# Supports: ctrl, alt, shift modifiers + any key
-# Examples: "ctrl+k", "alt+j", "ctrl+shift+up", "pageup"
-scroll_up = "ctrl+k"
-scroll_down = "ctrl+j"
-scroll_page_up = "alt+u"
-scroll_page_down = "alt+d"
-
-# Model switching
-model_switch_next = "ctrl+tab"
-model_switch_prev = "ctrl+shift+tab"
-
-# Reasoning effort switching (OpenAI models)
-# Defaults: cmd+right / cmd+left on macOS, alt+right / alt+left elsewhere.
-# Alt/Option+Left/Right move by word in the input box.
-effort_increase = "@EFFORT_INCREASE@"
-effort_decrease = "@EFFORT_DECREASE@"
-
-# Speed tier switching: Standard -> Fast -> Ultrafast (OpenAI), Fast on/off elsewhere.
-# Ctrl/Cmd+Up/Down still recall prompt history.
-speed_increase = "alt+up"
-speed_decrease = "alt+down"
-
-# Centered mode toggle key
-centered_toggle = "alt+c"
-
-# Jump between user prompts
-# Ctrl+1..4 resizes the pinned side panel to 25/50/75/100%.
-# Ctrl+5..9 jumps by recency rank (5 = 5th most recent).
-scroll_prompt_up = "ctrl+["
-scroll_prompt_down = "ctrl+]"
-
-# Scroll bookmark toggle (stash position, jump to bottom, press again to return)
-scroll_bookmark = "ctrl+g"
-
-# Auto-poke toggle. Set "" to disable.
-auto_poke_toggle = "ctrl+p"
-
-# Optional fallback scroll bindings (useful on macOS terminals that forward Command)
-# Leave unset by default; on macOS Cmd+K / Cmd+J move up / down by prompt instead.
-scroll_up_fallback = ""
-scroll_down_fallback = ""
-
-# Workspace navigation (Niri-style)
-# Comma-separate multiple bindings to add aliases.
-workspace_left = "alt+h"
-workspace_down = "alt+j"
-workspace_up = "alt+k"
-workspace_right = "alt+l"
-
-# Pane / mode toggles
-side_panel_toggle = "alt+m"
-copy_selection_toggle = "alt+y"
-diagram_pane_toggle = "alt+t"
-diagram_pane_visibility_toggle = "alt+shift+m"
-typing_scroll_lock_toggle = "alt+s"
-# Cycle the diff display mode (unbound by default; /diff does the same).
-diff_mode_cycle = ""
-# Show the git commit log of the project you are in.
-commit_log = "alt+g"
-info_widget_toggle = "alt+i"
-# Focus the inline swarm panel (list of agents this session manages). Press
-# again to cycle agents. While focused: alt+↑/↓ select, alt+o pops the agent
-# out to a new terminal, esc exits. Plain typing still goes to the chat input.
-# Active only with agents.swarm_spawn_mode = "inline".
-swarm_panel_focus = "alt+n"
-
-# Spawn a fresh jcode session in a new terminal window, reusing the current
-# session's working directory. Companion to the system-wide launch hotkeys.
-# `jcode setup-hotkey` installs these three global launch hotkeys on macOS,
-# Linux niri/Hyprland/sway/i3, and Windows. The Cmd modifier maps to Super on
-# Linux and Alt on Windows. Windows also adds the physical Copilot key:
-#   Cmd+;        new jcode in your home directory
-#   Cmd+'        new jcode in your last project directory
-#   Cmd+Shift+'  new jcode self-dev session (last jcode repo)
-# Default: Cmd+Shift+; on macOS, Alt+Shift+; elsewhere. Set "" to disable.
-# Note: some macOS terminals intercept Cmd combos; if so, pick another binding.
-# new_terminal = "cmd+shift+;"
-
-# Open the /resume session picker.
-# Default: Cmd+B on macOS, Alt+R on Windows/Linux. Set "" to disable.
-# open_resume = "cmd+b"
-
-# Built-in voice input: press to record, press again to send the transcript.
-# Esc cancels. Needs a Nari API key (NARI_API_KEY or ~/.config/jcode/nari.env).
-# Default: Ctrl+Space. Set "" to disable.
-# voice_input = "ctrl+space"
-
-# /resume picker Enter behavior. Options: "current-terminal" or "new-terminal".
-# By default Enter resumes in this terminal; Ctrl+Enter performs the alternate action.
-session_picker_enter = "current-terminal"
-
-[jarvis.speech]
-# Optional external OpenAI-compatible speech endpoint used by `jcode --jarvis`.
-# POST {model, voice, input, response_format: "wav"}; returns audio/wav.
-# Model and voice installation belong to the service, never the Jcode repo.
-# Overrides: JCODE_JARVIS_SPEECH_ENDPOINT. Omit endpoint to use local eSpeak.
-# endpoint = "http://127.0.0.1:8765/v1/audio/speech"
-# model = "piper-jarvis"
-# voice = "jarvis"
-# api_key_env = "MY_SPEECH_API_KEY"
-
-# Experimental `jcode --jarvis-always-on` uses local voice detection, Nari,
-# and a single-shot Jev request gate. Settings alone never open the microphone.
-# [jarvis.listening]
-# max_agent_turns_per_hour = 0 # 0 disables the agent-turn cap
-# action_probability = 0.5  # 0.5..1; Fn tap sends recent speech without the gate
-# trigger_sound = "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga"  # "" = silent
-# warm_nari = false  # keep one idle Nari connection ready (no audio sent while idle)
 
 [dictation]
 # External speech-to-text command.
@@ -150,13 +38,6 @@ session_picker_enter = "current-terminal"
 # command = "~/.local/bin/my-whisper-script --grammar-target code"
 command = ""
 
-# How to apply the transcript inside jcode: insert|append|replace|send
-mode = "send"
-
-# Optional in-app hotkey to trigger dictation. Set to "off" to disable.
-# Example: "alt+;"
-key = "off"
-
 # Max seconds to wait for the dictation command to finish (0 = no timeout)
 timeout_secs = 90
 
@@ -164,209 +45,16 @@ timeout_secs = 90
 # Jcode's own product names are always included.
 # vocabulary = ["Kubernetes", "Alice Zhang"]
 
-# Microphone recorder for built-in voice input (keybindings.voice_input).
+# Microphone recorder for built-in voice input.
 # Empty auto-detects pw-record, parecord, arecord, rec (SoX), or ffmpeg.
 # A custom command must print raw mono 16 kHz signed 16-bit little-endian PCM.
 # recorder = "arecord -q -t raw -f S16_LE -r 16000 -c 1 -"
 
-# Copilot-key push-to-talk in `jcode companion` (Linux). List keyboard evdev
-# nodes to watch, e.g. ["/dev/input/by-id/usb-Foo-event-kbd"]. Holding the key
-# while a Jcode terminal is focused sends the transcript to that session, even
-# without Jcode Desktop. Empty falls back to the keyboards picked in Jcode
-# Desktop ([desktop.voice] global_devices), and disables it if there are none.
-# global_devices = []
-
-# Show live voice input inside the input box: a waveform row above the prompt
-# and the transcript streaming in as ghost text. false uses the status line.
-# composer_preview = true
-
 [display]
-# Diff display mode: "off", "inline" (default), "full-inline", or "file"
-diff_mode = "inline"
-
-# Center all content by default (default: false)
-centered = false
-
-# Pin read images to a side pane (default: true)
-pin_images = true
-
-# Pin the full session todo list to the top of the chat transcript while it
-# scrolls, like the sticky previous-prompt preview (default: false)
-# pin_todos = true
-
-# Queue mode: wait until assistant is done before sending next message
-queue_mode = false
-
-# Automatically reload the remote server when a newer server binary is detected (default: true)
-auto_server_reload = true
-
-# Capture mouse events (enables scroll wheel; disables terminal text selection)
-mouse_capture = true
-
-# Enable debug socket for external control/testing (default: false)
-debug_socket = false
-
-# Render emoji in terminal-facing TUI and CLI output (default: true).
-# Set false here or set JCODE_NO_EMOJI=1 for ASCII fallbacks.
-emoji = true
-
-# Usage percentage wording: "left" (default) or "used".
-usage_display = "left"
-
-# Show thinking/reasoning content (default: true)
+# Include model reasoning in session history and CLI output.
 show_thinking = true
-
-# How to display reasoning/thinking content: "off", "full", or "current".
-#   off     - never show reasoning
-#   full    - keep every reasoning trace in the transcript
-#   current - show only the current turn's thinking (anchored in place while
-#             reading, cleared on the next prompt and omitted on reload)
-# When unset, falls back to show_thinking (true => full, false => off).
 reasoning_display = "full"
-
-# Markdown spacing style: "compact" (chat/TUI) or "document" (docs-like)
-# markdown_spacing = "compact"
-
-# Append destinations after Markdown link labels, e.g. label (https://example.com).
-# Link labels remain visible and styled when disabled (default: false).
-# show_link_urls = false
-
-# LaTeX rendering: "none" (show source), "unicode" (terminal text), or "image" (typeset PNG, default).
-# Image mode uses `latex` + `dvipng`, or `pdflatex` + `pdftocairo` as a fallback.
-# When neither toolchain is available, formulas fall back to Unicode.
-latex_rendering = "image"
-
-# Show idle animation before first prompt (default: false)
-idle_animation = false
-
-# Briefly animate a user prompt line when it enters the viewport (default: true)
-prompt_entry_animation = true
-
-# Render swarm/file-activity notifications in a compact single-line form
-# instead of the full multi-line card with diff preview (default: false)
-# compact_notifications = false
-
-# Show the full agentgrep tool output inline in the transcript instead of just
-# the one-line summary (default: false). Useful when you want to read search
-# results directly in the chat.
-# show_agentgrep_output = false
-
-# Show up to the last three non-empty lines of bash output beneath the tool
-# summary (default: false).
-# show_bash_output = false
-
-# Show the dimmed technical detail (command, file path, args) next to the
-# model-provided intent on tool rows (default: false). When false, tool rows
-# with an intent show just the intent; rows without an intent still show the
-# technical detail.
-# tool_call_details = false
-
-# Occasionally surface a "learn this keybinding" nudge (in a distinct color)
-# when you keep doing something the slow way (e.g. /resume) instead of using
-# its configured shortcut. Set false to disable all such hints (default: true).
-# keybinding_hints = true
-
-# Active sessions manager: pressing Left arrow on an empty input opens a
-# picker scoped to live (open) sessions, showing which are still working on a
-# response and which are ready for input (default: false). The /active
-# command is always available regardless of this setting.
-# active_sessions_manager = false
-
-# Include transcripts from other agent CLIs (Claude Code, Codex, Pi, OpenCode,
-# Cursor) in the session picker so they can be resumed or imported
-# (default: true). Set false to list only jcode's own sessions.
-# external_sessions = true
-
-# Open /resume filtered to sessions from the current project (same directory,
-# subdirectories, and sibling git worktrees) when that project has sessions
-# (default: false). Resume is global by default. Press `s` to cycle filters.
-# resume_project_scope = false
-
-# Highlight just-closed sessions and put them first in Resume for this many
-# seconds (default: 30). Set 0 to disable. Uses the final client socket closing,
-# not the last message time. Reattaching clears it. Explicit detach/switch and
-# server reload are excluded. Applies to local native sessions, including a
-# disconnected SDK client, since the server cannot observe OS windows directly.
-# resume_recent_close_seconds = 30
-
-# What Resume does when the picked session is already open in another local
-# jcode window (default: "off"). Linux only.
-#   "off":     attach a second client, leave the other window alone
-#   "move":    bring the existing window to the current workspace and focus it
-#              (niri). Falls back to "replace" when the window cannot be moved.
-#   "replace": resume as usual and close the other window's client
-# resume_open_elsewhere = "off"
-
-# Which time Resume shows as "x ago" and sorts by (default: "message").
-#   "message":  newest message of any role (prompts, replies, tool results)
-#   "activity": newest of the last message and the last open/resume
-#   "opened":   last time the session was opened, resumed, or attached
-#   "created":  when the session was created
-# resume_time = "message"
-
-# Disable specific animation variants by name.
-# Examples: ["donut"] or ["donut", "orbit_rings"]
-# Legacy aliases such as "three_rings" and "gyroscope" are still accepted.
-# disabled_animations = []
-
-# Performance tier: auto/full/reduced/minimal (default: auto)
-# auto = detect system load, memory, terminal type, SSH, and apply extra caps for WSL/Windows Terminal
-# full = all animations enabled
-# reduced = skip idle animations, keep spinners
-# minimal = disable all animations, slower redraw rate
-# performance = "auto"
-
-# Animation FPS (idle animation): 1-120 (default: 60)
-# Runtime policy may cap this lower on slower environments such as WSL/Windows Terminal.
-# animation_fps = 60
-
-# Active redraw FPS (processing, streaming, spinners): 1-120 (default: 60)
-# Runtime policy may cap this lower on slower environments such as WSL/Windows Terminal.
-# redraw_fps = 60
-
-# Label shown for the Alt/Option modifier in copy badges.
-# Empty = auto ("⌥" on macOS, "Alt" elsewhere). Examples: "Option", "Alt", "⌥".
-# copy_badge_alt_label = ""
-
-# Color theme: "auto" (query the terminal background), "dark", or "light".
-# Auto follows light/dark changes during the session (refreshes every 5 seconds).
-# theme = "auto"
-
-# Per-role color overrides. Every color the TUI renders is configurable: the
-# named roles below are substituted directly, and the ad hoc shades individual
-# widgets use follow whichever role they belong to.
-#
-# Easiest path: run `/colors generate #8ab4f8` to derive a whole harmonious
-# palette from one color you like, then `/colors harmony` to score it and see
-# exactly what to fix. `/colors` lists every role, and `/colors export` prints
-# this section for you.
-#
-# The values below are the complete built-in default palette. Uncomment the
-# section and edit any line to change that role.
-#
-# [display.colors]
-# user = "#8ab4f8"
-# ai = "#81c784"
-# tool = "#787878"
-# file_link = "#b4c8ff"
-# dim = "#505050"
-# accent = "#ba8bff"
-# system = "#ffaadc"
-# queued = "#ffc107"
-# asap = "#6ed2ff"
-# pending = "#8c8c8c"
-# user_text = "#f5f5ff"
-# user_bg = "#232832"
-# ai_text = "#dcdcd7"
-# header_icon = "#78d2e6"
-# header_name = "#bed2eb"
-# header_session = "#ffffff"
-# success = "#64c864"
-# warning = "#ffc864"
-# error = "#ff6464"
-# info = "#8cb4ff"
-# border = "#64646e"
-# selection_bg = "#3c3c50"
+emoji = true
 
 [features]
 # Check for and install updates during startup. Set to false for the persistent
@@ -706,48 +394,6 @@ swarm_stall_after_secs = 600
 # Legacy memory_rerank_* and memory_embedding_* settings are accepted for
 # backwards compatibility, but have no effect on Jev recall.
 
-[terminal]
-# Without a hook, clients inside tmux automatically use a right-side pane.
-# Set JCODE_TERMINAL to force a supported terminal emulator instead.
-# External command that takes over headed session spawns (swarm agents,
-# resume-in-new-terminal, self-dev windows, restart restores).
-#
-# When set, jcode runs `<spawn_hook> <jcode-binary> <args...>` instead of
-# opening a terminal emulator itself. The hook receives JCODE_SPAWN_* env vars
-# describing the spawn so multiplexers/wrappers can decide where it appears:
-#   JCODE_SPAWN_KIND        - "swarm-agent", "resume", "selfdev", "restart", ...
-#   JCODE_SPAWN_SESSION_ID  - session the window will run
-#   JCODE_SPAWN_TITLE       - suggested window/tab title
-#   JCODE_SPAWN_CWD         - session working directory (also the hook's cwd)
-#   JCODE_SPAWN_PROGRAM     - jcode binary path
-#   JCODE_SPAWN_COMMAND     - full shell-escaped command line
-#   JCODE_SPAWN_SWARM_ID / JCODE_SPAWN_COORDINATOR_SESSION_ID (swarm spawns)
-# If the hook fails to start, jcode falls back to built-in terminal detection.
-# Env override: JCODE_SPAWN_HOOK (set empty to disable a config hook).
-#
-# Examples:
-#   spawn_hook = "tmux new-window"                # tmux window per agent
-#   spawn_hook = "kitty @ launch --type=tab --"   # kitty tab per agent
-#   spawn_hook = "~/bin/jcode-spawn-router"       # custom placement script
-# spawn_hook = ""
-#
-# External command used to focus/raise an existing session window, replacing
-# the built-in wmctrl/xdotool title search. Receives JCODE_FOCUS_SESSION_ID
-# and JCODE_FOCUS_TITLE env vars. Pair with spawn_hook so the program that
-# placed the window also brings it to the front.
-# Env override: JCODE_FOCUS_HOOK (set empty to disable a config hook).
-#
-# Example:
-#   focus_hook = "~/bin/jcode-focus-router"
-# focus_hook = ""
-#
-# macOS only: terminal that the Cmd+; launch hotkey and in-app session spawns
-# open jcode into. One of: ghostty, iterm2, wezterm, warp, alacritty, vscode,
-# terminal (Apple Terminal). Preferred over the legacy
-# ~/.jcode/preferred_terminal.json file. After changing this, re-run
-# `jcode setup-hotkey` so the generated launcher script (Cmd+;) picks it up.
-# preferred = "ghostty"
-
 [notifications]
 # Desktop notifications for interactive sessions (macOS Notification Center /
 # Linux notify-send). Separate from [safety], which covers ambient-mode
@@ -899,26 +545,6 @@ block_lid_close = true
 # after changing them.
 # Start it in the background when a Jcode client launches and none is running.
 autostart = true
-# Copilot-key push-to-talk (Linux). Also needs [dictation] global_devices.
-voice = true
-# Live waveform and transcript in the focused Jcode CLI while recording.
-voice_waveform = true
-# Desktop notifications for voice state. When off, recording still needs the
-# waveform to be shown in a Jcode CLI as its visible indicator.
-voice_notifications = true
-# Hold the laptop Fn key to talk to the running always-on Jarvis session
-# (`jcode --jarvis-always-on`) from any window, without changing focus. Needs
-# Fn to reach Linux as KEY_FN on a [dictation] global_devices keyboard (on some
-# laptops via a udev hwdb remap). Fn shortcuts never record.
-jarvis_fn_key = false
-# Key for that: "fn" or "rightshift" (when Fn never reaches Linux). A bare
-# tap sends what Jarvis just heard; Right Shift with another key types normally.
-jarvis_key = "fn"
-# With jarvis_fn_key: when no always-on Jarvis is running, an Fn hold opens one
-# in a new terminal and sends what you said once it is ready.
-jarvis_fn_launch = true
-# Extra flags for that Jarvis, after --jarvis-always-on, e.g. ["--jarvis-screen"].
-jarvis_fn_launch_args = []
 # Open URLs and files for the server. Off: clients use their own opener.
 open = true
 # Open new terminal windows for the server. Off: clients launch locally.
@@ -992,15 +618,7 @@ desktop_notifications = true
 # endpoint = "https://api.jcode.sh/v1/discovery"
 	"##;
 
-        // Substitute platform-specific defaults from the keybinding registry.
-        let p = jcode_config_types::KeybindingPlatform::current();
-        let effort_increase =
-            jcode_config_types::default_binding("effort_increase", p).unwrap_or("alt+right");
-        let effort_decrease =
-            jcode_config_types::default_binding("effort_decrease", p).unwrap_or("alt+left");
-        default_content
-            .replace("@EFFORT_INCREASE@", effort_increase)
-            .replace("@EFFORT_DECREASE@", effort_decrease)
+        default_content.to_string()
     }
 }
 
@@ -1067,56 +685,5 @@ mod tests {
             exit.session.hibernation_mode,
             jcode_config_types::HibernationMode::Exit
         );
-    }
-
-    /// Colors are only discoverable if the template mentions them, since most
-    /// users read the generated config rather than the docs.
-    #[test]
-    fn default_config_template_documents_colors() {
-        let template = Config::default_config_file_contents();
-        assert!(
-            template.contains("[display.colors]"),
-            "the template should show how to configure colors"
-        );
-        assert!(
-            template.contains("/colors"),
-            "the template should point at the /colors command"
-        );
-    }
-
-    /// Uncommenting the documented color example must actually work, which is
-    /// the thing a user will literally do.
-    #[test]
-    fn documented_color_example_is_valid_when_uncommented() {
-        let template = Config::default_config_file_contents();
-        let start = template
-            .find("# [display.colors]")
-            .expect("template documents a colors section");
-        let example: String = template[start..]
-            .lines()
-            .take_while(|line| line.starts_with("# ") || line == &"#")
-            .map(|line| {
-                format!(
-                    "{}\n",
-                    line.trim_start_matches("# ").trim_start_matches('#')
-                )
-            })
-            .collect();
-
-        let parsed: Config = toml::from_str(&example).expect("uncommented example must parse");
-        assert!(
-            !parsed.display.colors.is_empty(),
-            "the example should set some colors, got {:?}",
-            parsed.display.colors
-        );
-        for (role, value) in &parsed.display.colors {
-            assert!(
-                jcode_config_types::DisplayConfig::default()
-                    .colors
-                    .is_empty(),
-                "colors should default to empty"
-            );
-            assert_eq!(value.len(), 7, "{role} example should be #rrggbb: {value}");
-        }
     }
 }

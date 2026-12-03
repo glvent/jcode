@@ -8,8 +8,6 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 /// above normal plans while bounding server, disk, and per-client state.
 pub const MAX_PLAN_ITEMS: usize = 1024;
 
-pub mod mermaid;
-
 /// A swarm plan item.
 ///
 /// This is intentionally separate from session todos: plan data is shared at the

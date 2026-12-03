@@ -29,7 +29,6 @@ pub mod cache_invalidation;
 pub mod cache_tracker;
 pub mod claude_live;
 pub mod client_focus;
-pub mod client_input;
 pub mod cloud_environment;
 pub mod compaction;
 pub mod companion_client;

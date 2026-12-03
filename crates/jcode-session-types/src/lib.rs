@@ -10,10 +10,7 @@ pub use transcription::{
     TRANSCRIPTION_CLOSE, TRANSCRIPTION_OPEN, strip_transcription, wrap_transcription,
 };
 
-/// Identifies a session to resume, across the agent backends jcode can import
-/// from. This is pure data (only ids/paths) with no UI dependency; it lives in
-/// `jcode-session-types` so the foundation/import layer can match on it without
-/// depending on any `jcode-tui-*` crate. The session-picker UI re-exports it.
+/// Identifies a session to resume across supported agent backends.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ResumeTarget {
     JcodeSession {

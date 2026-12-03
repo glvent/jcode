@@ -507,11 +507,6 @@ async fn enter_creates_selfdev_session_in_test_mode() {
 
     assert!(output.output.contains("Created self-dev session"));
     assert!(
-        output
-            .output
-            .contains("Test mode skipped launching a new terminal")
-    );
-    assert!(
         output.output.contains("Seed prompt captured"),
         "test-mode enter should still report captured prompt"
     );

@@ -56,14 +56,49 @@ pub(super) async fn live_or_revived_agent(
     if !is_headless_member {
         return None;
     }
-    let context = CONTEXT.get()?;
+    let restored = load_headless_agent(session_id, sessions).await;
+    let agent = match restored {
+        Ok(agent) => agent,
+        Err(error) => {
+            crate::logging::warn(&format!(
+                "Cannot revive headless worker {session_id}: {error}"
+            ));
+            return None;
+        }
+    };
+    // A headless member restored from durable state carries a closed
+    // placeholder channel. Give it a draining channel so fanout and
+    // reachability checks treat it as live again.
+    {
+        let (event_tx, mut event_rx) =
+            tokio::sync::mpsc::unbounded_channel::<crate::protocol::ServerEvent>();
+        tokio::spawn(async move { while event_rx.recv().await.is_some() {} });
+        if let Some(member) = swarm_members.write().await.get_mut(session_id)
+            && member.event_tx.is_closed()
+        {
+            member.event_tx = event_tx;
+        }
+    }
+    crate::logging::info(&format!(
+        "Revived headless swarm worker {session_id} from disk"
+    ));
+    Some(agent)
+}
+
+/// Load a persisted session into the canonical daemon and register its control handles.
+pub(super) async fn load_headless_agent(
+    session_id: &str,
+    sessions: &SessionAgents,
+) -> anyhow::Result<Arc<Mutex<Agent>>> {
+    let context = CONTEXT
+        .get()
+        .ok_or_else(|| anyhow::anyhow!("server session context unavailable"))?;
     // A server has one authority. Publishing into two unrelated registries
     // would reintroduce competing owners and split cancellation metadata.
     if !Arc::ptr_eq(sessions, &context.sessions) {
-        crate::logging::warn("Refusing worker revival through a non-canonical session manager");
-        return None;
+        anyhow::bail!("cannot load a session through a non-canonical session manager");
     }
-    let restored = sessions
+    sessions
         .get_or_start(session_id, || async {
             let session = crate::session::Session::load(session_id)?;
             // A migrated source or partially received destination must not be revived
@@ -113,31 +148,5 @@ pub(super) async fn live_or_revived_agent(
             }
             Ok(agent)
         })
-        .await;
-    let agent = match restored {
-        Ok(agent) => agent,
-        Err(error) => {
-            crate::logging::warn(&format!(
-                "Cannot revive headless worker {session_id}: {error}"
-            ));
-            return None;
-        }
-    };
-    // A headless member restored from durable state carries a closed
-    // placeholder channel. Give it a draining channel so fanout and
-    // reachability checks treat it as live again.
-    {
-        let (event_tx, mut event_rx) =
-            tokio::sync::mpsc::unbounded_channel::<crate::protocol::ServerEvent>();
-        tokio::spawn(async move { while event_rx.recv().await.is_some() {} });
-        if let Some(member) = swarm_members.write().await.get_mut(session_id)
-            && member.event_tx.is_closed()
-        {
-            member.event_tx = event_tx;
-        }
-    }
-    crate::logging::info(&format!(
-        "Revived headless swarm worker {session_id} from disk"
-    ));
-    Some(agent)
+        .await
 }

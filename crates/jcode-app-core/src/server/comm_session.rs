@@ -17,9 +17,7 @@ use crate::protocol::{NotificationType, ServerEvent};
 use crate::provider::Provider;
 use crate::session::Session;
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex as StdMutex, OnceLock, Weak};
-use std::time::Instant;
 use tokio::sync::{Mutex, RwLock, broadcast, mpsc};
 
 use super::SessionAgents;
@@ -43,66 +41,6 @@ fn spawn_admission_lock(swarm_id: &str) -> Arc<Mutex<()>> {
     let lock = Arc::new(Mutex::new(()));
     locks.insert(swarm_id.to_string(), Arc::downgrade(&lock));
     lock
-}
-
-/// Look up the most recent terminal env snapshot for the live client connection
-/// driving `session_id`, so spawn hooks target that client's terminal instead
-/// of the long-lived server's stale startup env (#405). Prefers the most
-/// recently seen connection when a session has more than one client attached.
-async fn client_terminal_env_for_session(
-    session_id: &str,
-    client_connections: &ClientConnections,
-) -> Vec<(String, String)> {
-    let connections = client_connections.read().await;
-    connections
-        .values()
-        .filter(|info| info.session_id == session_id && !info.terminal_env.is_empty())
-        .max_by_key(|info| info.last_seen)
-        .map(|info| info.terminal_env.clone())
-        .unwrap_or_default()
-}
-
-fn create_visible_spawn_session(
-    working_dir: Option<&str>,
-    model_override: Option<&str>,
-    provider_key_override: Option<&str>,
-    route_api_method_override: Option<&str>,
-    effort_override: Option<&str>,
-    selfdev_requested: bool,
-) -> anyhow::Result<(String, PathBuf)> {
-    let cwd = working_dir
-        .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-
-    let mut session = Session::create(None, None);
-    session.working_dir = Some(cwd.display().to_string());
-    if let Some(model) = model_override {
-        session.model = Some(model.to_string());
-    }
-    if let Some(provider_key) = provider_key_override {
-        session.provider_key = Some(provider_key.to_string());
-    }
-    if let Some(route_api_method) = route_api_method_override
-        .map(str::trim)
-        .filter(|route| !route.is_empty())
-    {
-        session.route_api_method = Some(route_api_method.to_string());
-    }
-    if let Some(effort) = effort_override.map(str::trim).filter(|e| !e.is_empty()) {
-        // Persisted effort is restored (and validated against the resolved
-        // provider/model) by `restore_reasoning_effort_from_session` when the
-        // headed client attaches to this session.
-        session.reasoning_effort = Some(effort.to_string());
-    }
-    if selfdev_requested {
-        session.set_canary("self-dev");
-    }
-    // The headed client attaches in a separate process and must find the
-    // prepared model/provider/effort on disk, so bypass the untouched-session
-    // save gate from 783c979a0.
-    session.save_prepared()?;
-
-    Ok((session.id.clone(), cwd))
 }
 
 async fn resolve_spawn_working_dir(
@@ -140,219 +78,12 @@ async fn resolve_spawn_working_dir(
         .filter(|dir| !dir.trim().is_empty())
 }
 
-/// Launch a headed window for `session_id`, exporting the given spawn context
-/// (`JCODE_SPAWN_KIND`, swarm/coordinator ids, ...) to spawn hooks and
-/// spawned terminals so external programs can reroute the window.
-fn spawn_visible_session_window_with_context(
-    session_id: &str,
-    cwd: &std::path::Path,
-    selfdev_requested: bool,
-    provider_key: Option<&str>,
-    context: &crate::session_launch::SessionSpawnContext,
-) -> anyhow::Result<bool> {
-    let exe = crate::build::client_update_candidate(selfdev_requested)
-        .map(|(path, _label)| path)
-        .or_else(|| std::env::current_exe().ok())
-        .unwrap_or_else(|| PathBuf::from("jcode"));
-    if selfdev_requested {
-        crate::session_launch::spawn_selfdev_in_new_terminal_with_context(
-            &exe,
-            session_id,
-            cwd,
-            provider_key,
-            context,
-        )
-    } else {
-        crate::session_launch::spawn_resume_in_new_terminal_with_context(
-            &exe,
-            session_id,
-            cwd,
-            provider_key,
-            context,
-        )
-    }
-}
-
 #[path = "spawn_model_selection.rs"]
 mod spawn_model_selection;
 use spawn_model_selection::{
     CoordinatorSpawnIdentity, SwarmSpawnSelection, provider_key_for_spawn_model,
     resolve_coordinator_spawn_identity, resolve_swarm_spawn_selection, session_swarm_model,
 };
-
-fn persist_headed_startup_message(session_id: &str, message: &str) {
-    crate::logging::info(&format!(
-        "Headed spawn: persisting startup submission for {session_id} (chars={}) to client-input handoff file",
-        message.chars().count(),
-    ));
-    crate::client_input::save_startup_submission_for_session(
-        session_id,
-        message.to_string(),
-        Vec::new(),
-    );
-}
-
-fn clear_headed_startup_message(session_id: &str) {
-    if let Ok(jcode_dir) = crate::storage::jcode_dir() {
-        let path = jcode_dir.join(format!("client-input-{}", session_id));
-        if let Err(error) = std::fs::remove_file(&path)
-            && error.kind() != std::io::ErrorKind::NotFound
-        {
-            crate::logging::warn(&format!(
-                "Unable to remove prepared spawn file {}: {error}",
-                path.display()
-            ));
-        }
-    }
-}
-
-fn cleanup_prepared_visible_spawn_session(session_id: &str) {
-    crate::session_env::remove_session_env(session_id);
-    clear_headed_startup_message(session_id);
-    if let Ok(path) = crate::session::session_path(session_id)
-        && let Err(error) = std::fs::remove_file(&path)
-        && error.kind() != std::io::ErrorKind::NotFound
-    {
-        crate::logging::warn(&format!(
-            "Failed to clean prepared session file {}: {error}",
-            path.display()
-        ));
-    }
-    if let Ok(path) = crate::session::session_journal_path(session_id)
-        && let Err(error) = std::fs::remove_file(&path)
-        && error.kind() != std::io::ErrorKind::NotFound
-    {
-        crate::logging::warn(&format!(
-            "Failed to clean prepared session file {}: {error}",
-            path.display()
-        ));
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn prepare_visible_spawn_session<F>(
-    working_dir: Option<&str>,
-    model_override: Option<&str>,
-    provider_key_override: Option<&str>,
-    route_api_method_override: Option<&str>,
-    effort_override: Option<&str>,
-    selfdev_requested: bool,
-    startup_message: Option<&str>,
-    launch_visible: F,
-) -> anyhow::Result<(String, bool)>
-where
-    F: FnOnce(&str, &std::path::Path, bool, Option<&str>) -> anyhow::Result<bool>,
-{
-    let provider_key = provider_key_for_spawn_model(model_override, provider_key_override);
-    let (new_session_id, cwd) = create_visible_spawn_session(
-        working_dir,
-        model_override,
-        provider_key.as_deref(),
-        route_api_method_override,
-        effort_override,
-        selfdev_requested,
-    )?;
-
-    if let Some(message) = startup_message {
-        persist_headed_startup_message(&new_session_id, message);
-    }
-
-    match launch_visible(
-        &new_session_id,
-        &cwd,
-        selfdev_requested,
-        provider_key.as_deref(),
-    ) {
-        Ok(launched) => {
-            if !launched {
-                cleanup_prepared_visible_spawn_session(&new_session_id);
-            }
-            Ok((new_session_id, launched))
-        }
-        Err(error) => {
-            cleanup_prepared_visible_spawn_session(&new_session_id);
-            Err(error)
-        }
-    }
-}
-
-#[expect(
-    clippy::too_many_arguments,
-    reason = "visible spawn registration updates swarm state, event history, and UI delivery metadata together"
-)]
-async fn register_visible_spawned_member(
-    session_id: &str,
-    swarm_id: &str,
-    working_dir: Option<&str>,
-    has_startup_message: bool,
-    report_back_to_session_id: Option<&str>,
-    swarm_members: &Arc<RwLock<HashMap<String, SwarmMember>>>,
-    swarms_by_id: &Arc<RwLock<HashMap<String, HashSet<String>>>>,
-    event_history: &Arc<RwLock<std::collections::VecDeque<SwarmEvent>>>,
-    event_counter: &Arc<std::sync::atomic::AtomicU64>,
-    swarm_event_tx: &broadcast::Sender<SwarmEvent>,
-) {
-    let (event_tx, _event_rx) = mpsc::unbounded_channel();
-    let now = Instant::now();
-    let friendly_name = crate::id::extract_session_name(session_id)
-        .map(|name| name.to_string())
-        .unwrap_or_else(|| session_id.to_string());
-    let (status, detail) = if has_startup_message {
-        ("running".to_string(), Some("startup queued".to_string()))
-    } else {
-        ("spawned".to_string(), Some("launching client".to_string()))
-    };
-
-    {
-        let mut members = swarm_members.write().await;
-        members.insert(
-            session_id.to_string(),
-            SwarmMember {
-                session_id: session_id.to_string(),
-                event_tx,
-                event_txs: HashMap::new(),
-                working_dir: working_dir.map(PathBuf::from),
-                swarm_id: Some(swarm_id.to_string()),
-                swarm_enabled: true,
-                status,
-                detail,
-                task_label: None,
-                friendly_name: Some(friendly_name),
-                report_back_to_session_id: report_back_to_session_id.map(str::to_string),
-                latest_completion_report: None,
-                role: "agent".to_string(),
-                joined_at: now,
-                last_status_change: now,
-                is_headless: false,
-                output_tail: None,
-                todo_progress: None,
-                todo_items: Vec::new(),
-                runtime: crate::protocol::SwarmMemberRuntime::default(),
-            },
-        );
-    }
-
-    {
-        let mut swarms = swarms_by_id.write().await;
-        swarms
-            .entry(swarm_id.to_string())
-            .or_insert_with(HashSet::new)
-            .insert(session_id.to_string());
-    }
-
-    record_swarm_event_for_session(
-        session_id,
-        SwarmEventType::MemberChange {
-            action: "joined".to_string(),
-        },
-        swarm_members,
-        event_history,
-        event_counter,
-        swarm_event_tx,
-    )
-    .await;
-    broadcast_swarm_status(swarm_id, swarm_members, swarms_by_id).await;
-}
 
 /// Resolve the reasoning effort for a spawned swarm worker (#1165).
 ///
@@ -392,7 +123,7 @@ pub(super) async fn spawn_swarm_agent(
     swarm_event_tx: &broadcast::Sender<SwarmEvent>,
     mcp_pool: &Arc<crate::mcp::SharedMcpPool>,
     soft_interrupt_queues: &SessionInterruptQueues,
-    client_connections: &ClientConnections,
+    _client_connections: &ClientConnections,
 ) -> anyhow::Result<String> {
     let agents_config = &crate::config::config().agents;
     agents_config
@@ -402,14 +133,8 @@ pub(super) async fn spawn_swarm_agent(
         resolve_spawn_working_dir(working_dir, req_session_id, sessions, swarm_members).await;
     let coordinator = resolve_coordinator_spawn_identity(req_session_id, sessions).await;
     let coordinator_is_canary = coordinator.is_canary;
-    // Capture the requesting client's terminal env so spawn hooks place the new
-    // window in the terminal the user is attached to, not the server's stale
-    // startup env (#405).
-    let client_terminal_env =
-        client_terminal_env_for_session(req_session_id, client_connections).await;
     let configured_swarm_model =
         session_swarm_model(req_session_id, sessions, agents_config.swarm_model.clone()).await;
-    let resolved_spawn_mode = resolve_swarm_spawn_mode(spawn_mode, agents_config.swarm_spawn_mode);
     let selection = resolve_swarm_spawn_selection(
         requested_model.clone(),
         configured_swarm_model.clone(),
@@ -448,95 +173,53 @@ pub(super) async fn spawn_swarm_agent(
         initial_message.clone()
     };
 
-    let visible_spawn = match resolved_spawn_mode {
-        // Inline workers run in-process like headless ones; the difference is
-        // purely how the coordinator renders them (a live inline gallery).
-        SwarmSpawnMode::Headless | SwarmSpawnMode::Inline => {
-            Err(anyhow::anyhow!("headless spawn requested"))
-        }
-        SwarmSpawnMode::Visible | SwarmSpawnMode::Auto => prepare_visible_spawn_session(
-            resolved_working_dir.as_deref(),
-            spawn_model.as_deref(),
-            spawn_provider_key.as_deref(),
-            spawn_route_api_method.as_deref(),
-            spawn_effort.as_deref(),
-            coordinator_is_canary,
-            startup_message.as_deref(),
-            |session_id, cwd, selfdev_requested, provider_key| {
-                crate::session_env::inherit_session_env(req_session_id, session_id);
-                if let Some(lane_id) = lane_id.as_deref() {
-                    let brief = super::swarm_todo_link::seed_spawn_lane(
-                        req_session_id,
-                        session_id,
-                        lane_id,
-                    )?;
-                    let message = super::swarm_todo_link::spawn_lane_message(
-                        initial_message.as_deref(),
-                        &brief,
-                    );
-                    persist_headed_startup_message(session_id, &message);
-                }
-                // Tag the headed window as a swarm-agent spawn so spawn hooks
-                // and terminals can identify and reroute it (JCODE_SPAWN_*).
-                let context = crate::session_launch::SessionSpawnContext::kind("swarm-agent")
-                    .env("JCODE_SPAWN_SWARM_ID", swarm_id)
-                    .env("JCODE_SPAWN_COORDINATOR_SESSION_ID", req_session_id)
-                    .with_client_terminal_env(client_terminal_env.clone());
-                spawn_visible_session_window_with_context(
-                    session_id,
-                    cwd,
-                    selfdev_requested,
-                    provider_key,
-                    &context,
-                )
-            },
-        ),
+    let cmd = if let Some(ref dir) = resolved_working_dir {
+        format!("create_session:{dir}")
+    } else {
+        "create_session".to_string()
     };
-
-    let (new_session_id, is_headless_fallback) = match visible_spawn {
-        Ok((new_session_id, true)) => Ok((new_session_id, false)),
-        Ok((_, false)) | Err(_) => {
-            let cmd = if let Some(ref dir) = resolved_working_dir {
-                format!("create_session:{dir}")
-            } else {
-                "create_session".to_string()
-            };
-            create_headless_session(
-                sessions,
-                global_session_id,
-                provider_template,
-                &cmd,
-                swarm_members,
-                swarms_by_id,
-                swarm_coordinators,
-                swarm_plans,
-                soft_interrupt_queues,
-                coordinator_is_canary,
-                spawn_model.clone(),
-                spawn_provider_key.clone(),
-                spawn_route_api_method.clone(),
-                spawn_effort.clone(),
-                Some(Arc::clone(mcp_pool)),
-                Some(req_session_id.to_string()),
-                super::headless::HeadlessMemoryScope::RealProject,
-            )
-            .await
-            .and_then(|result_json| {
-                serde_json::from_str::<serde_json::Value>(&result_json)
-                    .ok()
-                    .and_then(|value| {
-                        value
-                            .get("session_id")
-                            .and_then(|session_id| session_id.as_str())
-                            .map(|session_id| session_id.to_string())
-                    })
-                    .map(|session_id| (session_id, true))
-                    .ok_or_else(|| anyhow::anyhow!("Failed to parse spawned session id"))
+    let new_session_id = create_headless_session(
+        sessions,
+        global_session_id,
+        provider_template,
+        &cmd,
+        swarm_members,
+        swarms_by_id,
+        swarm_coordinators,
+        swarm_plans,
+        soft_interrupt_queues,
+        coordinator_is_canary,
+        spawn_model.clone(),
+        spawn_provider_key.clone(),
+        spawn_route_api_method.clone(),
+        spawn_effort.clone(),
+        Some(Arc::clone(mcp_pool)),
+        Some(req_session_id.to_string()),
+        super::headless::HeadlessMemoryScope::RealProject,
+    )
+    .await
+    .and_then(|result_json| {
+        serde_json::from_str::<serde_json::Value>(&result_json)
+            .ok()
+            .and_then(|value| {
+                value
+                    .get("session_id")
+                    .and_then(|session_id| session_id.as_str())
+                    .map(|session_id| session_id.to_string())
             })
-        }
-    }?;
+            .ok_or_else(|| anyhow::anyhow!("Failed to parse spawned session id"))
+    })?;
 
-    if is_headless_fallback && let Some(lane_id) = lane_id.as_deref() {
+    // Inline subscribers consume the worker's output stream through the daemon.
+    let mode = resolve_swarm_spawn_mode(spawn_mode, agents_config.swarm_spawn_mode);
+    if let Some(worker) = sessions.read().await.get(&new_session_id).cloned() {
+        worker
+            .lock()
+            .await
+            .set_inline_output_tap(matches!(mode, SwarmSpawnMode::Inline));
+    }
+
+    if let Some(lane_id) = lane_id.as_deref() {
         let brief =
             super::swarm_todo_link::seed_spawn_lane(req_session_id, &new_session_id, lane_id)?;
         startup_message = Some(super::swarm_todo_link::spawn_lane_message(
@@ -562,21 +245,6 @@ pub(super) async fn spawn_swarm_agent(
         swarms_by_id,
     )
     .await;
-    if !is_headless_fallback {
-        register_visible_spawned_member(
-            &new_session_id,
-            swarm_id,
-            resolved_working_dir.as_deref(),
-            startup_message.is_some(),
-            Some(req_session_id),
-            swarm_members,
-            swarms_by_id,
-            event_history,
-            event_counter,
-            swarm_event_tx,
-        )
-        .await;
-    }
     // Label the worker with what it was spawned for so the swarm strip and
     // member lists can show the task, not just the animal name. An explicit
     // spawn `label` wins; otherwise the label is derived from the initial prompt.
@@ -591,9 +259,7 @@ pub(super) async fn spawn_swarm_agent(
     };
     persist_swarm_state_for(swarm_id, &swarm_state).await;
 
-    if let Some(initial_msg) = startup_message
-        && is_headless_fallback
-    {
+    if let Some(initial_msg) = startup_message {
         record_swarm_event_for_session(
             &new_session_id,
             SwarmEventType::MemberChange {

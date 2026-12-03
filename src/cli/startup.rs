@@ -19,7 +19,6 @@ pub async fn run() -> Result<()> {
     let args = Args::parse();
     if args.command.is_none() {
         Args::command().print_long_help()?;
-        println!();
         return Ok(());
     }
     // Install the documentation that shipped with this binary.

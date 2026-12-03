@@ -5,10 +5,8 @@
 use crate::background::{self, TaskResult};
 use crate::build;
 use crate::bus::BackgroundTaskStatus;
-use crate::protocol::{ServerEvent, TranscriptMode};
 use crate::server;
 use crate::session;
-use crate::session_launch;
 use crate::storage;
 use crate::tool::{Tool, ToolContext, ToolExecutionMode, ToolOutput};
 use anyhow::Result;
@@ -29,12 +27,11 @@ mod status;
 #[cfg(test)]
 mod tests;
 
-pub use launch::{enter_selfdev_session, schedule_selfdev_prompt_delivery};
 pub use reload::{ReloadRecoveryDirective, persisted_background_tasks_note};
 pub use status::selfdev_status_output;
 
 /// Public GitHub source used when cloning the jcode repository for self-dev.
-pub const JCODE_REPO_URL: &str = "https://github.com/1jehuang/jcode.git";
+pub const JCODE_REPO_URL: &str = "https://github.com/glvent/jcode.git";
 
 #[derive(Debug, Deserialize)]
 struct SelfDevInput {
@@ -80,24 +77,6 @@ pub struct ReloadContext {
     pub session_id: String,
     /// Timestamp
     pub timestamp: String,
-}
-
-#[derive(Debug, Clone)]
-pub struct SelfDevLaunchResult {
-    pub session_id: String,
-    pub repo_dir: PathBuf,
-    pub launched: bool,
-    pub test_mode: bool,
-    pub exe: Option<PathBuf>,
-    pub inherited_context: bool,
-}
-
-impl SelfDevLaunchResult {
-    pub fn command_preview(&self) -> Option<String> {
-        self.exe
-            .as_ref()
-            .map(|exe| format!("{} --resume {} self-dev", exe.display(), self.session_id))
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -508,7 +487,7 @@ impl SelfDevTool {
     /// reload/find-config); inside self-dev it manages builds and reloads.
     pub fn description_for(is_selfdev: bool) -> &'static str {
         if is_selfdev {
-            "Manage self-dev builds, live reloads, and UI diffs while working on jcode itself."
+            "Manage self-dev builds and live reloads while working on jcode itself."
         } else {
             "Enter self-dev mode to work on jcode itself: setup, reload, find config/paths."
         }
@@ -518,7 +497,7 @@ impl SelfDevTool {
     ///
     /// Outside self-dev mode only the on-ramp actions are exposed
     /// (`enter`, `setup`, `reload`, `find-config`, `status`). Inside a self-dev
-    /// session only active build/reload/UI-diff actions are exposed, with
+    /// session only active build and reload actions are exposed, with
     /// maintainer-only release fields gated behind `[selfdev] maintainer = true`.
     pub fn schema_for(is_selfdev: bool) -> Value {
         Self::schema_for_mode(is_selfdev, crate::config::config().selfdev.maintainer)

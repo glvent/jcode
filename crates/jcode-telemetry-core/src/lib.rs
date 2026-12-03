@@ -12,7 +12,6 @@ mod categories;
 pub use categories::{TelemetryCategory, category_settings, set_category_settings};
 mod lifecycle;
 pub use concurrency::{ConcurrencySession, begin_concurrency_session};
-pub mod onboarding_trace;
 mod state_support;
 mod usage_outbox;
 use chrono::{DateTime, NaiveDate, Utc};

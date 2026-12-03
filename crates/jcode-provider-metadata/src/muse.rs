@@ -51,7 +51,7 @@ pub const META_MUSE_LOGIN_PROVIDER: LoginProviderDescriptor = LoginProviderDescr
     menu_detail: "OpenAI-compatible Meta Model API",
     recommended: false,
     target: LoginProviderTarget::OpenAiCompatible(META_MUSE_PROFILE),
-    order: LoginProviderSurfaceOrder::new(Some(38), Some(38), Some(38), Some(38), Some(38)),
+    order: LoginProviderSurfaceOrder::new(Some(38), Some(38), Some(38), Some(38)),
 };
 
 /// Native Muse subscription login (experimental, explicit opt-in).
@@ -71,5 +71,5 @@ pub const MUSE_SUBSCRIPTION_LOGIN_PROVIDER: LoginProviderDescriptor = LoginProvi
     menu_detail: "native Muse subscription device flow (experimental opt-in)",
     recommended: false,
     target: LoginProviderTarget::OpenAiCompatible(MUSE_SUBSCRIPTION_PROFILE),
-    order: LoginProviderSurfaceOrder::new(Some(41), Some(41), Some(41), Some(41), Some(41)),
+    order: LoginProviderSurfaceOrder::new(Some(41), Some(41), Some(41), Some(41)),
 };

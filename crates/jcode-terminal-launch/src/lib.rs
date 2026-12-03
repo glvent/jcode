@@ -707,7 +707,7 @@ fn command_parts(command: &TerminalCommand) -> Vec<String> {
 /// Build the inner `/bin/sh` script that Apple Terminal's `do script` will run.
 ///
 /// `do script` always executes in a login shell, so we `cd` into the working
-/// directory and `exec` the target command, serializing fresh-spawn and runtime
+/// directory and `exec` the target command, serializing launch and runtime
 /// values because the terminal shell does not inherit the `osascript` process env.
 #[cfg(any(target_os = "macos", test))]
 fn macos_terminal_inner_script(command: &TerminalCommand, cwd: &Path) -> String {

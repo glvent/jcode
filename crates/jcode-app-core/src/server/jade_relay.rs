@@ -9,7 +9,7 @@ use crate::session::Session;
 use anyhow::{Context, Result};
 use jcode_agent_runtime::{InterruptSignal, SoftInterruptSource};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
@@ -17,7 +17,6 @@ use tokio::sync::RwLock;
 const RELAY_LONG_POLL_SECONDS: u32 = 20;
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(30);
 const ERROR_BACKOFF: Duration = Duration::from_secs(10);
-const LAUNCH_SESSION_WAIT: Duration = Duration::from_secs(45);
 const MAX_RESPONSE_CHARS: usize = 12_000;
 const CANCEL_SIGNAL_RESET: Duration = Duration::from_secs(5);
 
@@ -794,22 +793,13 @@ impl RelayLauncherClient {
         let request =
             LaunchRequest::from_event(&event, self.config.default_working_dir.as_deref())?;
         crate::logging::info(&format!(
-            "Jade relay launching headed session for device command seq={} chars={}",
+            "Jade relay launching headless session for device command seq={} chars={}",
             event.seq,
             request.text.chars().count()
         ));
 
         let (session_id, cwd) = create_launch_session(&request)?;
-        let launched = spawn_launch_window(
-            &session_id,
-            &cwd,
-            request.selfdev,
-            request.provider_key.as_deref(),
-        )?;
-        if !launched {
-            anyhow::bail!("no supported terminal found for headed Jcode launch")
-        }
-
+        super::worker_revive::load_headless_agent(&session_id, sessions).await?;
         let launched_data = serde_json::json!({
             "session_id": &session_id,
             "working_dir": cwd.display().to_string(),
@@ -818,7 +808,7 @@ impl RelayLauncherClient {
         let _ = self
             .post_device_event(
                 "launch_status",
-                &format!("Launched headed Jcode session {session_id}"),
+                &format!("Launched headless Jcode session {session_id}"),
                 event.seq,
                 Some(launched_data),
             )
@@ -834,21 +824,6 @@ impl RelayLauncherClient {
                 swarm_members,
             );
             return Ok(());
-        }
-
-        if let Err(error) = wait_for_live_session(&session_id, sessions, LAUNCH_SESSION_WAIT).await
-        {
-            let message =
-                format!("launched session {session_id} but it did not connect: {error:#}");
-            let _ = self
-                .post_device_event(
-                    "launch_error",
-                    &message,
-                    event.seq,
-                    Some(serde_json::json!({ "session_id": &session_id })),
-                )
-                .await;
-            return Err(error);
         }
 
         let prompt_seq = self
@@ -1132,58 +1107,8 @@ fn create_launch_session(request: &LaunchRequest) -> Result<(String, PathBuf)> {
     if request.selfdev {
         session.set_canary("self-dev");
     }
-    session.save()?;
+    session.save_prepared()?;
     Ok((session.id.clone(), cwd))
-}
-
-fn spawn_launch_window(
-    session_id: &str,
-    cwd: &Path,
-    selfdev_requested: bool,
-    provider_key: Option<&str>,
-) -> Result<bool> {
-    let exe = crate::build::client_update_candidate(selfdev_requested)
-        .map(|(path, _label)| path)
-        .or_else(|| std::env::current_exe().ok())
-        .unwrap_or_else(|| PathBuf::from("jcode"));
-    let context = crate::session_launch::SessionSpawnContext::kind("jade-relay");
-    if selfdev_requested {
-        crate::session_launch::spawn_selfdev_in_new_terminal_with_context(
-            &exe,
-            session_id,
-            cwd,
-            provider_key,
-            &context,
-        )
-    } else {
-        crate::session_launch::spawn_resume_in_new_terminal_with_context(
-            &exe,
-            session_id,
-            cwd,
-            provider_key,
-            &context,
-        )
-    }
-}
-
-async fn wait_for_live_session(
-    session_id: &str,
-    sessions: &SessionAgents,
-    timeout: Duration,
-) -> Result<()> {
-    let started = Instant::now();
-    loop {
-        if sessions.read().await.contains_key(session_id) {
-            return Ok(());
-        }
-        if started.elapsed() >= timeout {
-            anyhow::bail!(
-                "session '{session_id}' did not connect within {}s",
-                timeout.as_secs()
-            );
-        }
-        tokio::time::sleep(Duration::from_millis(500)).await;
-    }
 }
 
 async fn deliver_to_session(

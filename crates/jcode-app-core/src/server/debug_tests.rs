@@ -243,11 +243,9 @@ mod tests {
     fn debug_help_text_mentions_key_namespaces_and_commands() {
         let help = debug_help_text();
         assert!(help.contains("SERVER COMMANDS"));
-        assert!(help.contains("CLIENT COMMANDS"));
-        assert!(help.contains("TESTER COMMANDS"));
+        assert!(help.contains("SWARM COMMANDS"));
+        assert!(help.contains("EVENTS COMMANDS"));
         assert!(help.contains("message_async:<text>"));
-        assert!(help.contains("client:frame"));
-        assert!(help.contains("client:picker"));
         assert!(help.contains("agent:context"));
     }
 
