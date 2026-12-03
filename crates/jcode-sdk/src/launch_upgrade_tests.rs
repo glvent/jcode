@@ -91,6 +91,11 @@ fn negotiate(replies: Vec<Value>) -> (Outcome, Value) {
     let listener = UnixListener::bind(&path).unwrap();
     let server = std::thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
+        // The client can close as soon as it reads the reply. Configure the
+        // timeout while both ends are still connected.
+        stream
+            .set_read_timeout(Some(Duration::from_secs(1)))
+            .unwrap();
         let mut line = String::new();
         BufReader::new(stream.try_clone().unwrap())
             .read_line(&mut line)
@@ -102,9 +107,6 @@ fn negotiate(replies: Vec<Value>) -> (Outcome, Value) {
             writeln!(stream, "{reply}").unwrap();
         }
         // Legacy fallback must close rather than issue a second Reload request.
-        stream
-            .set_read_timeout(Some(Duration::from_secs(1)))
-            .unwrap();
         let mut byte = [0];
         assert_eq!(stream.read(&mut byte).unwrap(), 0);
         request
