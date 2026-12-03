@@ -132,7 +132,9 @@ test("login inheritance creates file links, never credential directory links", (
   const oldHome = process.env.HOME;
   const oldXdg = process.env.XDG_CONFIG_HOME;
   const home = path.join(sandbox, "home");
-  const config = path.join(sandbox, "config");
+  const config = process.platform === "darwin"
+    ? path.join(home, "Library", "Application Support")
+    : path.join(sandbox, "config");
   const from = path.join(home, ".jcode");
   const to = path.join(sandbox, "instance");
   fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
