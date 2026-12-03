@@ -271,12 +271,30 @@ mod macos {
         ) -> i32;
     }
 
-    const PROC_PIDLISTFDS: i32 = 1;
+    // proc_pidfdinfo layouts from Darwin's sys/proc_info.h.
+    #[repr(C)]
+    struct FileInfo {
+        open_flags: u32,
+        status: u32,
+        offset: i64,
+        kind: i32,
+        guard_flags: u32,
+    }
 
     #[repr(C)]
-    struct proc_fdinfo {
-        proc_fd: i32,
-        proc_fdtype: u32,
+    struct PipeFdInfo {
+        file: FileInfo,
+        stat: libc::vinfo_stat,
+        handle: u64,
+        peer_handle: u64,
+        status: i32,
+        reserved: i32,
+    }
+
+    #[repr(C)]
+    struct VnodeFdPath {
+        file: FileInfo,
+        path: libc::vnode_info_path,
     }
 
     // Thread info
@@ -307,54 +325,46 @@ mod macos {
     use libc::TH_STATE_WAITING;
 
     pub fn check(pid: u32) -> StdinState {
-        // Check if fd 0 (stdin) is a pipe or pty
-        if !stdin_is_interactive(pid as i32) {
-            return StdinState::NotReading;
+        const PROC_PIDFDPIPEINFO: i32 = 6;
+        const PROC_PIDFDVNODEPATHINFO: i32 = 2;
+        const PIPE_WANTR: i32 = 0x008; // sys/pipe.h: reader is waiting for data
+        let mut pipe: PipeFdInfo = unsafe { mem::zeroed() };
+        if read_stdin_info(pid, PROC_PIDFDPIPEINFO, &mut pipe) {
+            return if pipe.status & PIPE_WANTR != 0 {
+                StdinState::Reading
+            } else {
+                StdinState::NotReading
+            };
         }
 
-        // Check thread states - if any thread is in WAITING state,
-        // the process might be blocked on I/O
-        if is_thread_waiting(pid as i32) {
-            return StdinState::Reading;
+        let mut vnode: VnodeFdPath = unsafe { mem::zeroed() };
+        if !read_stdin_info(pid, PROC_PIDFDVNODEPATHINFO, &mut vnode) {
+            return StdinState::Unknown;
         }
-
-        StdinState::NotReading
+        let path: Vec<u8> = vnode
+            .path
+            .vip_path
+            .as_flattened()
+            .iter()
+            .map(|&c| c as u8)
+            .take_while(|&c| c != 0)
+            .collect();
+        if vnode.path.vip_vi.vi_stat.vst_mode & libc::S_IFMT == libc::S_IFCHR
+            && (path.starts_with(b"/dev/tty") || path == b"/dev/console")
+            && is_thread_waiting(pid as i32)
+        {
+            StdinState::Reading
+        } else {
+            StdinState::NotReading
+        }
     }
 
-    fn stdin_is_interactive(pid: i32) -> bool {
-        // Get list of file descriptors
-        let fd_size = mem::size_of::<proc_fdinfo>() as i32;
-        let buf_size = fd_size * 256; // up to 256 fds
-        let mut buf = vec![0u8; buf_size as usize];
-
-        let ret = unsafe {
-            proc_pidinfo(
-                pid,
-                PROC_PIDLISTFDS,
-                0,
-                buf.as_mut_ptr() as *mut libc::c_void,
-                buf_size,
-            )
-        };
-
-        if ret <= 0 {
-            return false;
+    fn read_stdin_info<T>(pid: u32, flavor: i32, info: &mut T) -> bool {
+        let size = mem::size_of::<T>() as i32;
+        unsafe {
+            libc::proc_pidfdinfo(pid as i32, 0, flavor, std::ptr::from_mut(info).cast(), size)
+                == size
         }
-
-        let num_fds = ret / fd_size;
-        let fds = unsafe {
-            std::slice::from_raw_parts(buf.as_ptr() as *const proc_fdinfo, num_fds as usize)
-        };
-
-        // Check if fd 0 exists and is a pipe or vnode (pty)
-        for fd in fds {
-            if fd.proc_fd == 0 {
-                // fd type 1 = vnode (could be pty), 6 = pipe
-                return fd.proc_fdtype == 1 || fd.proc_fdtype == 6;
-            }
-        }
-
-        false
     }
 
     fn is_thread_waiting(pid: i32) -> bool {
@@ -376,7 +386,8 @@ mod macos {
 
         let num_threads = ret as usize / mem::size_of::<u64>();
 
-        // Check each thread's state
+        // A waiting worker alone is insufficient evidence of a terminal read.
+        let mut waiting = false;
         for &thread_id in thread_ids.iter().take(num_threads) {
             let mut tinfo: proc_threadinfo = unsafe { mem::zeroed() };
             let ret = unsafe {
@@ -389,12 +400,15 @@ mod macos {
                 )
             };
 
-            if ret > 0 && tinfo.pth_run_state == TH_STATE_WAITING {
-                return true;
+            if ret > 0 {
+                if tinfo.pth_run_state == libc::TH_STATE_RUNNING {
+                    return false;
+                }
+                waiting |= tinfo.pth_run_state == TH_STATE_WAITING;
             }
         }
 
-        false
+        waiting
     }
 }
 

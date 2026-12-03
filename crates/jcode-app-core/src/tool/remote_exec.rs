@@ -870,6 +870,14 @@ async fn execute_worker_hook(
     };
     if let Some(mut stdin) = child.stdin.take() {
         let input_result = async {
+            #[cfg(target_os = "macos")]
+            {
+                use std::os::fd::AsRawFd;
+                // Report EPIPE even when another library changes SIGPIPE handling.
+                if unsafe { libc::fcntl(stdin.as_raw_fd(), libc::F_SETNOSIGPIPE, 1) } == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+            }
             stdin.write_all(stdin_json.as_bytes()).await?;
             stdin.shutdown().await
         }

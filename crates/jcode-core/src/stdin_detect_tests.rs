@@ -1,5 +1,5 @@
 use super::*;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::process::{Command, Stdio};
 
 #[test]
@@ -39,7 +39,7 @@ fn test_blocked_process_detected() {
     );
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn test_running_process_not_reading() {
     let mut child = Command::new("sleep")
@@ -52,7 +52,7 @@ fn test_running_process_not_reading() {
     let pid = child.id();
     std::thread::sleep(std::time::Duration::from_millis(100));
 
-    let state = linux::check(pid);
+    let state = is_waiting_for_stdin(pid);
 
     child.kill().ok();
     child.wait().ok();
@@ -62,6 +62,23 @@ fn test_running_process_not_reading() {
         StdinState::NotReading,
         "sleep should not be reading stdin"
     );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn detects_a_reader_blocked_on_its_stdin_pipe() {
+    let mut child = Command::new("cat").stdin(Stdio::piped()).spawn().unwrap();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    let state = loop {
+        let state = is_waiting_for_stdin(child.id());
+        if state == StdinState::Reading || std::time::Instant::now() >= deadline {
+            break state;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    drop(child.stdin.take());
+    assert!(child.wait().unwrap().success());
+    assert_eq!(state, StdinState::Reading);
 }
 
 #[cfg(target_os = "linux")]
