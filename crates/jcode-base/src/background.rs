@@ -155,9 +155,17 @@ impl BackgroundTaskManager {
                 let parent = path_owned
                     .parent()
                     .context("task status has no directory")?;
-                let mut file = tempfile::NamedTempFile::new_in(parent)?;
+                let mut options = std::fs::File::options();
+                options.write(true).create_new(true);
+                #[cfg(unix)]
+                std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+                let mut file = tempfile::Builder::new().make_in(parent, |p| options.open(p))?;
                 file.write_all(&json)?;
-                file.persist(path_owned)?;
+                // std::fs::rename can replace an open destination on Windows.
+                // Create a normal file so the published snapshot has no temporary attribute.
+                let mut staged = file.into_temp_path();
+                std::fs::rename(&staged, path_owned)?;
+                staged.disable_cleanup(true);
                 Ok(())
             })
             .await?
