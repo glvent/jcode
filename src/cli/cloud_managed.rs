@@ -546,8 +546,8 @@ fn shell_quote(value: &str) -> String {
 }
 
 /// Preflight runs before secrets are transferred. Published clients pin their
-/// release identity. Development clients keep capable hosts, otherwise resolve
-/// the latest published release and verify its capabilities before installation.
+/// release identity. Development clients can reuse a capable host or supply
+/// a locally built candidate for verification before installation.
 /// Existing daemons/sessions are never restarted.
 pub(crate) fn prepare_script(home: &str) -> Result<String> {
     prepare_script_with_candidate(home, None)
@@ -721,16 +721,6 @@ version_output() {{
     -u JCODE_RUNTIME_RELEASE_GIT_DATE -u JCODE_RUNTIME_RELEASE_GIT_TAG \
     "$1" --no-update --version 2>/dev/null
 }}
-version_matches() {{
-  # Development candidates are byte-verified by the sender and capability-tested
-  # before and after switching. They do not have a published release identity.
-  [ -z "$development_candidate" ] || return 0
-  version=$(version_output "$1") || return 1
-  case "$version" in
-    "jcode $want"|"jcode $want "*|"$want"|"$want "*) return 0 ;;
-    *) return 1 ;;
-  esac
-}}
 version_at_least() {{
   version=$(version_output "$1") || return 1
   # A newer compatible stable release need not be downgraded. Compare decimal
@@ -758,12 +748,6 @@ if [ -x "$managed_updater" ]; then
     echo '[cloud prepare] this host has managed runtime policy; explicitly select a compatible package with jcode cloud runtime push --artifact PATH' >&2
     exit 1
   }}
-  if ! capable "$cli" || ! capable "$backend"; then
-    {privilege}"$managed_updater" check >/dev/null || {{
-      echo '[cloud prepare] managed runtime check failed; preserving the current policy and installation' >&2
-      exit 1
-    }}
-  fi
   capable "$cli" && capable "$backend" || {{
     echo '[cloud prepare] selected cloud runtime lacks required handoff capabilities; use jcode cloud runtime push --artifact PATH or explicitly change its runtime policy' >&2
     exit 1
@@ -771,73 +755,32 @@ if [ -x "$managed_updater" ]; then
 elif ! capable "$cli" || ! capable "$backend" || {{ [ -n "$want" ] && {{ ! version_at_least "$cli" || ! version_at_least "$backend"; }}; }} || [ "${{JCODE_CLOUD_FORCE_UPGRADE:-}}" = 1 ]; then
   # Cached evidence describes the old install, never the candidate.
   warm=0
-  if [ -z "$want" ] && [ -z "$development_candidate" ]; then
-    # Development builds have no corresponding published tag. Resolve the
-    # canonical latest redirect, then pin and validate that exact release.
-    latest=$(curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSLI --retry 3 \
-      -o /dev/null -w '%{{url_effective}}' https://github.com/1jehuang/jcode/releases/latest)
-    want=${{latest#https://github.com/1jehuang/jcode/releases/tag/}}
-    printf '%s\n' "$want" | LC_ALL=C awk '
-      NR != 1 || $0 !~ /^v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$/ {{ bad=1 }}
-      END {{ exit (bad || NR != 1) }}' || {{
-      echo '[cloud prepare] cannot resolve an exact published release; set JCODE_CLOUD_RELEASE to a compatible published tag' >&2
-      exit 1
-    }}
+  if [ -z "$development_candidate" ]; then
+    echo '[cloud prepare] compatible source-built runtime required; use jcode cloud runtime push --artifact PATH' >&2
+    exit 1
   fi
   [ "$(uname -s)" = Linux ] && [ "$(uname -m)" = x86_64 ] || {{
-    echo '[cloud prepare] release requires Linux x86_64' >&2; exit 1;
+    echo '[cloud prepare] local runtime installation requires Linux x86_64' >&2; exit 1;
   }}
   stage=$(mktemp -d "$root/${{want:-development}}.XXXXXXXX")
-  if [ -n "$development_candidate" ]; then
-    echo '[cloud prepare] installing verified local development CLI (live sessions are unchanged)' >&2
-    mkdir "$stage/bin"
-    cp "$development_candidate" "$stage/bin/jcode-linux-x86_64"
-    # A native development build can require a newer loader/libc than the
-    # managed image. Its verified private bundle carries those dependencies.
-    if [ -f "$development_candidate.bin" ]; then
-      cp "$development_candidate.bin" "$stage/bin/jcode-linux-x86_64.bin"
-      source_dir=$(dirname "$development_candidate")
-      for library in "$source_dir"/lib*.so* "$source_dir"/ld-linux*.so*; do
-        [ ! -f "$library" ] || cp "$library" "$stage/bin/"
-      done
-      chmod 755 "$stage/bin/jcode-linux-x86_64.bin"
-    fi
-    candidate="$stage/bin/jcode-linux-x86_64"
-    chmod 755 "$candidate"
-  else
-  echo "[cloud prepare] installing verified $want CLI (live sessions are unchanged)" >&2
-  base="https://github.com/1jehuang/jcode/releases/download/$want"
-  asset=jcode-linux-x86_64.tar.gz
-  curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$base/$asset" -o "$stage/$asset"
-  curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$base/SHA256SUMS" -o "$stage/SHA256SUMS"
-  # Accept exactly one checksum for exactly this asset, never arbitrary paths.
-  awk -v asset="$asset" '
-    $2 == asset || $2 == "*" asset {{
-      if (length($1) != 64 || $1 ~ /[^0-9a-fA-F]/) exit 1;
-      hash=$1; count++
-    }}
-    END {{ if (count != 1) exit 1; print hash "  " asset }}
-  ' "$stage/SHA256SUMS" > "$stage/checksum"
-  (cd "$stage" && sha256sum --check --status checksum)
-  # The manylinux artifact is flat: wrapper, real executable, optional OpenSSL
-  # libraries. Reject directories, links, devices and unexpected/traversal names.
-  tar tzf "$stage/$asset" > "$stage/members"
-  awk '
-    $0 !~ /^(jcode-linux-x86_64(\.bin)?|lib(ssl|crypto)\.so[.0-9A-Za-z_-]*)$/ {{ exit 1 }}
-    seen[$0]++ {{ exit 1 }}
-    END {{ if (!seen["jcode-linux-x86_64"] || !seen["jcode-linux-x86_64.bin"]) exit 1 }}
-  ' "$stage/members"
-  tar tvzf "$stage/$asset" > "$stage/types"
-  awk 'substr($0,1,1) != "-" {{ exit 1 }}' "$stage/types"
+  echo '[cloud prepare] installing verified local development CLI (live sessions are unchanged)' >&2
   mkdir "$stage/bin"
-  tar xzf "$stage/$asset" --no-same-owner --no-same-permissions -C "$stage/bin"
-  candidate="$stage/bin/jcode-linux-x86_64"
-  [ -f "$candidate" ] && [ -f "$candidate.bin" ]
-  chmod 755 "$candidate" "$candidate.bin"
+  cp "$development_candidate" "$stage/bin/jcode-linux-x86_64"
+  # A native development build can require a newer loader/libc than the
+  # managed image. Its verified private bundle carries those dependencies.
+  if [ -f "$development_candidate.bin" ]; then
+    cp "$development_candidate.bin" "$stage/bin/jcode-linux-x86_64.bin"
+    source_dir=$(dirname "$development_candidate")
+    for library in "$source_dir"/lib*.so* "$source_dir"/ld-linux*.so*; do
+      [ ! -f "$library" ] || cp "$library" "$stage/bin/"
+    done
+    chmod 755 "$stage/bin/jcode-linux-x86_64.bin"
   fi
-  capable "$candidate" && version_matches "$candidate" || {{
+  candidate="$stage/bin/jcode-linux-x86_64"
+  chmod 755 "$candidate"
+  capable "$candidate" || {{
     version_output "$candidate" >&2 || true
-    echo '[cloud prepare] candidate CLI lacks required protocol capabilities or exact version' >&2; exit 1;
+    echo '[cloud prepare] candidate CLI lacks required protocol capabilities' >&2; exit 1;
   }}
   # Save regular files as well as symlinks, without changing their original target.
   if [ -e "$backend" ] || [ -L "$backend" ]; then
@@ -854,7 +797,7 @@ elif ! capable "$cli" || ! capable "$backend" || {{ [ -n "$want" ] && {{ ! versi
   # Arm rollback before rename, including interruption immediately after rename.
   switched=1
   {privilege}mv -Tf "$next" "$backend"
-  capable "$backend" && version_matches "$backend" && capable "$cli" && version_matches "$cli" || exit 1
+  capable "$backend" && capable "$cli" || exit 1
 fi
 stage_timing runtime_policy_and_preparation
 # All handoff protocols are mandatory even when credentials are not needed yet.

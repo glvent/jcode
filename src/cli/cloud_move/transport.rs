@@ -229,10 +229,10 @@ impl Target {
                         {
                             step(
                                 "prepare",
-                                "published cloud CLI is unavailable or incompatible; syncing this development binary",
+                                "cloud runtime is unavailable or incompatible; syncing this development binary",
                             );
                             self.prepare_development_binary(host, &home)
-                                .with_context(|| format!("prepare development cloud CLI (published preparation failed: {error:#})"))?;
+                                .with_context(|| format!("prepare development cloud CLI (host preflight failed: {error:#})"))?;
                         } else {
                             return Err(error).context("prepare the Jcode Cloud machine");
                         }

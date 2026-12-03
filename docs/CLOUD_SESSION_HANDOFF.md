@@ -20,17 +20,7 @@ OAuth providers can rotate or revoke refresh tokens. Copying a login does not ma
 
 ## Managed-host release compatibility
 
-For the managed `jcode-cloud` host, a published client selects its own exact runtime release tag for any required upgrade. For example, client `v0.99.123` downloads `v0.99.123`, not a hardcoded old version or an unbounded `latest`. A newer installed stable release is kept when it already supports all three handoff commands. An older installation, or one lacking a required command, is replaced only after the selected release passes verification.
-
-Development clients do not guess a published release or automatically downgrade the cloud host. They can use an already-capable installation. To explicitly select a compatible published release, set `JCODE_CLOUD_RELEASE` on the **local client** before starting the move:
-
-```sh
-JCODE_CLOUD_RELEASE=v0.99.123 jcode cloud move
-```
-
-The tag above is illustrative: choose an existing published release with all required handoff commands. The override must be an exact numeric tag, with an optional `v` prefix. It also overrides the download target for published clients. A newer capable installation is still retained. Missing assets, invalid tags, checksum mismatches, unexpected archive contents, or unsupported commands stop the move before secrets are sent.
-
-Preflight uses the release's existing manylinux-compatible `jcode-linux-x86_64.tar.gz` and its `SHA256SUMS`. It validates the checksum and flat archive layout, then executes the staged wrapper to check its exact release version and all three commands. The wrapper, real executable, and bundled OpenSSL libraries remain together.
+Preflight checks the installed launcher and backend for the required protocols before transferring credentials. A published client or an explicit `JCODE_CLOUD_RELEASE` also checks the minimum compatible version on an unmanaged installation. A source-built Linux x86_64 development client can stage its verified executable and private libraries. On a host with managed runtime policy, install a compatible package explicitly with `jcode cloud runtime push --artifact PATH`. Preflight never fetches an upstream release.
 
 The VM's `~/.local/bin/jcode` and service launchers are preserved, including their host-specific environment. The shared `/opt/jcode-cloud/jcode` backend is switched with an atomic rename, and the **effective CLI launcher** is verified afterward. The previous backend is retained beside it as `jcode.previous.<release-directory>`. Failed post-switch verification restores that backend. If rollback itself fails, recovery files are retained and the move reports an error instead of claiming success. Installation needs noninteractive `sudo`; preflight never kills sessions or restarts the service. An existing daemon keeps its current executable until its normal next start.
 

@@ -130,18 +130,7 @@ The managed service is in the separate `solosystems-managed-cloud` repository:
 - The current VM idle shutdown checks SSH connections, not agent activity.
   That is not a sufficient update-safety signal, especially for detached work.
 
-The local client's `src/cli/cloud_managed.rs` provides another upgrade path:
-
-- A release client selects its own exact release, or the local
-  `JCODE_CLOUD_RELEASE` override. It retains a newer capable installation.
-- Development clients normally accept an already-capable runtime. When an
-  upgrade is required without a selected tag, the script resolves GitHub's
-  latest release. This is not a fleet update policy.
-- Preflight verifies checksums, archive layout, exact candidate version, and
-  required cloud command capabilities. It atomically replaces the backend,
-  preserves launchers, and rolls back failed post-switch verification.
-- It deliberately does not restart an existing daemon. Installed CLI version
-  and running daemon version can therefore differ.
+The upstream client previously resolved and installed published releases during preflight. The fork checks the installed runtime and requires a compatible source-built artifact when installation is necessary. See [managed-host compatibility](CLOUD_SESSION_HANDOFF.md#managed-host-release-compatibility).
 
 The daemon has reload machinery (`crates/jcode-app-core/src/server/`), but
 `client_session.rs::handle_reload` is not an idle-only activation gate. It can
@@ -193,8 +182,7 @@ These are findings from local source checkouts, not an audit of running VMs.
 8. **User visibility and control.** Expose running, installed, target, pending,
    last-check, and failure state through cloud status. Default to automatic
    stable updates. Add a persistent exact-version pin and operator pause.
-   A pin is distinct from today's `JCODE_CLOUD_RELEASE`, which only chooses a
-   client preflight download target and does not force a downgrade.
+   A pin is distinct from the local `JCODE_CLOUD_RELEASE` minimum-version check.
 
 ## Local self-development and client-initiated updates
 
