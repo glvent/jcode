@@ -378,19 +378,23 @@ fn lock_private(base: &Path, relative: &Path) -> Result<std::fs::File> {
     {
         use std::os::fd::{AsRawFd, FromRawFd};
         let (dir, name) = open_parent(base, relative, true)?;
-        let fd = unsafe {
+        let flags = libc::O_RDWR | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK;
+        // On macOS a racing, nonexclusive O_CREAT can return ENOENT. Create
+        // the stable lock inode exclusively, or open the one already present.
+        let mut fd = unsafe {
             libc::openat(
                 dir.as_raw_fd(),
                 name.as_ptr(),
-                libc::O_RDWR
-                    | libc::O_CREAT
-                    | libc::O_NOFOLLOW
-                    | libc::O_CLOEXEC
-                    | libc::O_NONBLOCK,
+                flags | libc::O_CREAT | libc::O_EXCL,
                 0o600,
             )
         };
-        ensure!(fd >= 0, "cannot lock private state");
+        if fd < 0 && std::io::Error::last_os_error().kind() == std::io::ErrorKind::AlreadyExists {
+            fd = unsafe { libc::openat(dir.as_raw_fd(), name.as_ptr(), flags) };
+        }
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error()).context("cannot open private state lock");
+        }
         let file = unsafe { std::fs::File::from_raw_fd(fd) };
         ensure!(file.metadata()?.is_file(), "invalid private lock");
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -399,13 +403,12 @@ fn lock_private(base: &Path, relative: &Path) -> Result<std::fs::File> {
                 break;
             }
             let error = std::io::Error::last_os_error();
-            ensure!(
-                matches!(
-                    error.kind(),
-                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
-                ),
-                "cannot lock private state"
-            );
+            if !matches!(
+                error.kind(),
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted
+            ) {
+                return Err(error).context("cannot lock private state");
+            }
             ensure!(
                 std::time::Instant::now() < deadline,
                 "private state lock timed out"
