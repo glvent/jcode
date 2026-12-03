@@ -1476,11 +1476,6 @@
       "let_underscore": 0,
       "unwrap_or_default": 16
     },
-    "crates/jcode-import-core/src/repo_ranking.rs": {
-      "dot_ok": 3,
-      "let_underscore": 0,
-      "unwrap_or_default": 0
-    },
     "crates/jcode-logging/src/lib.rs": {
       "dot_ok": 5,
       "let_underscore": 0,

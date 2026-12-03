@@ -26,16 +26,16 @@ fn writing_the_active_config_reports_what_changed() {
 
     let path = crate::config::Config::path().expect("config path");
     std::fs::create_dir_all(path.parent().expect("parent")).expect("create parent");
-    std::fs::write(&path, "[keybindings]\nscroll_up = \"ctrl+y\"\n").expect("write");
+    std::fs::write(&path, "[features]\nmemory = false\n").expect("write");
 
     let notice = config_edit_notice(
         &path,
-        "[keybindings]\nscroll_up = \"ctrl+k\"\n",
-        "[keybindings]\nscroll_up = \"ctrl+y\"\n",
+        "[features]\nmemory = true\n",
+        "[features]\nmemory = false\n",
     )
     .expect("an active-config edit should be reported");
 
-    assert!(notice.contains("keybindings.scroll_up"), "{notice}");
+    assert!(notice.contains("features.memory"), "{notice}");
     assert!(notice.contains("live now"), "{notice}");
 
     restore_jcode_home(prev);

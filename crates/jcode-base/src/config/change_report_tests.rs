@@ -1,15 +1,15 @@
 use super::*;
 
 #[test]
-fn keybinding_edit_reports_as_live() {
+fn feature_edit_reports_as_live() {
     let report = summarize_toml_change(
-        "[keybindings]\nscroll_up = \"ctrl+k\"\n",
-        "[keybindings]\nscroll_up = \"ctrl+y\"\n",
+        "[features]\nmemory = true\n",
+        "[features]\nmemory = false\n",
     )
     .expect("changed key should produce a report");
 
-    assert!(report.contains("`keybindings.scroll_up`"), "{report}");
-    assert!(report.contains("\"ctrl+k\" -> \"ctrl+y\""), "{report}");
+    assert!(report.contains("`features.memory`"), "{report}");
+    assert!(report.contains("true -> false"), "{report}");
     assert!(report.contains("live now"), "{report}");
     assert!(report.contains("no restart needed"), "{report}");
 }
@@ -111,7 +111,7 @@ fn the_restart_required_list_is_the_reviewed_set() {
 #[test]
 fn commonly_edited_sections_are_live() {
     for key in [
-        "keybindings.scroll_up",
+        "features.memory",
         "display.centered",
         "features.thinking",
         "provider.openai_reasoning_effort",

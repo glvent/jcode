@@ -7,13 +7,12 @@ pub use jcode_config_types::{
     AgentsConfig, AmbientConfig, AuthConfig, AutoJudgeConfig, AutoReviewConfig, CompactionConfig,
     CompactionMode, CrossProviderFailoverMode, CustomWebSearchConfig, CustomWebSearchMethod,
     DiagramDisplayMode, DiagramPanePosition, DiffDisplayMode, DisplayConfig, FeatureConfig,
-    GatewayConfig, HookCommands, HooksConfig, KeybindingsConfig, LatexRenderingMode,
-    LaunchHotkeyEntry, LaunchHotkeysConfig, MarkdownSpacingMode, MenubarConfig, NamedProviderAuth,
-    NamedProviderConfig, NamedProviderModelConfig, NamedProviderType, NativeScrollbarConfig,
-    NotificationsConfig, PowerConfig, ProviderCompactionConfig, ProviderConfig,
-    ReasoningDisplayMode, ResumeOpenElsewhere, ResumeTimeMode, SafetyConfig, SessionConfig,
-    SessionPickerResumeAction, SponsorsConfig, SwarmSpawnMode, TerminalConfig, UpdateChannel,
-    WebSearchConfig, WebSearchEngine,
+    GatewayConfig, HookCommands, HooksConfig, LatexRenderingMode, MarkdownSpacingMode,
+    MenubarConfig, NamedProviderAuth, NamedProviderConfig, NamedProviderModelConfig,
+    NamedProviderType, NativeScrollbarConfig, NotificationsConfig, PowerConfig,
+    ProviderCompactionConfig, ProviderConfig, ReasoningDisplayMode, ResumeOpenElsewhere,
+    ResumeTimeMode, SafetyConfig, SessionConfig, SponsorsConfig, SwarmSpawnMode, TerminalConfig,
+    UpdateChannel, WebSearchConfig, WebSearchEngine,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -36,7 +35,6 @@ const CONFIG_ENV_KEYS: &[&str] = &[
     "JCODE_HIBERNATION_MODE",
     "JCODE_REQUEST_COMPRESSION",
     "HOME",
-    "JCODE_COMMIT_LOG_KEY",
     "JCODE_RESUME_OPEN_ELSEWHERE",
     "JCODE_RESUME_PROJECT_SCOPE",
     "JCODE_RESUME_TIME",
@@ -67,11 +65,9 @@ const CONFIG_ENV_KEYS: &[&str] = &[
     "JCODE_BLOCK_LID_CLOSE",
     "JCODE_BING_API_KEY_ENV",
     "JCODE_BING_MARKET",
-    "JCODE_CENTERED_TOGGLE_KEY",
     "JCODE_CHAT_NATIVE_SCROLLBAR",
     "JCODE_COMPACT_NOTIFICATIONS",
     "JCODE_COPY_BADGE_ALT_LABEL",
-    "JCODE_COPY_SELECTION_TOGGLE_KEY",
     "JCODE_COPILOT_PREMIUM",
     "JCODE_GEMINI_FORCE_OAUTH",
     "GOOGLE_CLOUD_PROJECT",
@@ -87,9 +83,6 @@ const CONFIG_ENV_KEYS: &[&str] = &[
     "JCODE_DICTATION_TIMEOUT_SECS",
     "JCODE_DIFF_LINE_WRAP",
     "JCODE_DIFF_MODE",
-    "JCODE_DIFF_MODE_CYCLE_KEY",
-    "JCODE_DIAGRAM_PANE_TOGGLE_KEY",
-    "JCODE_DIAGRAM_PANE_VISIBILITY_TOGGLE_KEY",
     "JCODE_DISABLE_BASE_TOOLS",
     "JCODE_DISABLED_ANIMATIONS",
     "JCODE_DISABLED_TOOLS",
@@ -98,10 +91,6 @@ const CONFIG_ENV_KEYS: &[&str] = &[
     "JCODE_DISCORD_CHANNEL_ID",
     "JCODE_DISCORD_REPLY_ENABLED",
     "JCODE_DISPLAY_CENTERED",
-    "JCODE_EFFORT_DECREASE_KEY",
-    "JCODE_EFFORT_INCREASE_KEY",
-    "JCODE_SPEED_DECREASE_KEY",
-    "JCODE_SPEED_INCREASE_KEY",
     "JCODE_EMAIL_REPLY_ENABLED",
     "JCODE_EMAIL_TO",
     "JCODE_FOCUS_HOOK",
@@ -122,7 +111,6 @@ const CONFIG_ENV_KEYS: &[&str] = &[
     "JCODE_HOOK_TURN_START",
     "JCODE_IDLE_ANIMATION",
     "JCODE_IMAP_HOST",
-    "JCODE_INFO_WIDGET_TOGGLE_KEY",
     "JCODE_JADE_RELAY_API_BASE",
     "JCODE_JADE_RELAY_ENABLED",
     "JCODE_JADE_RELAY_LAUNCH_ENABLED",
@@ -156,10 +144,7 @@ const CONFIG_ENV_KEYS: &[&str] = &[
     "JCODE_PERSIST_MEMORY_INJECTIONS",
     "JCODE_MESSAGE_TIMESTAMPS",
     "JCODE_MODEL",
-    "JCODE_MODEL_SWITCH_KEY",
-    "JCODE_MODEL_SWITCH_PREV_KEY",
     "JCODE_MOUSE_CAPTURE",
-    "JCODE_NEW_TERMINAL_KEY",
     "JCODE_NO_EMOJI",
     "JCODE_NTFY_SERVER",
     "JCODE_NTFY_TOPIC",
@@ -180,21 +165,11 @@ const CONFIG_ENV_KEYS: &[&str] = &[
     "JCODE_REASONING_DISPLAY",
     "JCODE_REDRAW_FPS",
     "JCODE_SAME_PROVIDER_ACCOUNT_FAILOVER",
-    "JCODE_SCROLL_BOOKMARK_KEY",
-    "JCODE_SCROLL_DOWN_FALLBACK_KEY",
-    "JCODE_SCROLL_DOWN_KEY",
-    "JCODE_SCROLL_PAGE_DOWN_KEY",
-    "JCODE_SCROLL_PAGE_UP_KEY",
-    "JCODE_SCROLL_PROMPT_DOWN_KEY",
-    "JCODE_SCROLL_PROMPT_UP_KEY",
-    "JCODE_SCROLL_UP_FALLBACK_KEY",
-    "JCODE_SCROLL_UP_KEY",
     "JCODE_SEARXNG_URL",
     "JCODE_SHOW_AGENTGREP_OUTPUT",
     "JCODE_SHOW_BASH_OUTPUT",
     "JCODE_SHOW_DIFFS",
     "JCODE_SHOW_THINKING",
-    "JCODE_SIDE_PANEL_TOGGLE_KEY",
     "JCODE_SIDE_PANEL_NATIVE_SCROLLBAR",
     "JCODE_SMTP_PASSWORD",
     "JCODE_SPAWN_HOOK",
@@ -217,19 +192,13 @@ const CONFIG_ENV_KEYS: &[&str] = &[
     "JCODE_TOOL_PROFILE",
     "JCODE_TOOLS",
     "JCODE_TRUSTED_EXTERNAL_AUTH_SOURCES",
-    "JCODE_TYPING_SCROLL_LOCK_TOGGLE_KEY",
     "JCODE_UPDATE_CHANNEL",
-    "JCODE_VOICE_INPUT_KEY",
     "JCODE_WEBSEARCH_ENGINE",
     "JCODE_WEBSEARCH_FALLBACK_ENGINES",
     "JCODE_WEBSEARCH_NATIVE_ALLOWED_DOMAINS",
     "JCODE_WEBSEARCH_NATIVE_BLOCKED_DOMAINS",
     "JCODE_WEBSEARCH_NATIVE_MAX_USES",
     "JCODE_WEBSEARCH_PREFER_NATIVE",
-    "JCODE_WORKSPACE_DOWN_KEY",
-    "JCODE_WORKSPACE_LEFT_KEY",
-    "JCODE_WORKSPACE_RIGHT_KEY",
-    "JCODE_WORKSPACE_UP_KEY",
     "XDG_CONFIG_HOME",
 ];
 
@@ -489,11 +458,6 @@ fn notify_config_reloaded() {
 }
 
 /// Monotonic counter bumped every time the config cache reloads.
-///
-/// Callers that snapshot config-derived state (e.g. the TUI's parsed
-/// keybindings) can poll this cheaply and re-derive their snapshot when the
-/// generation changes, giving instant hot-reload of config edits without a
-/// restart.
 static CONFIG_RELOAD_GENERATION: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 
@@ -570,8 +534,9 @@ pub struct Config {
     /// Daemon behavior for autonomous wake requests.
     pub server: ServerConfig,
 
-    /// Keybinding configuration
-    pub keybindings: KeybindingsConfig,
+    /// Preserve settings written by older clients across configuration saves.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keybindings: Option<toml::Table>,
 
     /// External dictation / speech-to-text integration
     pub dictation: DictationConfig,
@@ -654,8 +619,9 @@ pub struct Config {
     #[serde(skip_serializing_if = "sponsors_is_default")]
     pub sponsors: SponsorsConfig,
 
-    /// Global "launch a new jcode" hotkeys (macOS). Baked once by auto-import.
-    pub launch_hotkeys: LaunchHotkeysConfig,
+    /// Preserve legacy launch preferences when updating other settings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub launch_hotkeys: Option<toml::Table>,
 
     /// Self-development mode configuration (`[selfdev]`).
     #[serde(default, skip_serializing_if = "SelfDevConfig::is_default")]

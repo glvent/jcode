@@ -507,7 +507,11 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let executable = dir.path().join("fake jcode");
-        std::fs::write(&executable, "#!/bin/sh\nfor arg do :; done\nprintf '%s' \"$arg\"\nexit 7\n").unwrap();
+        std::fs::write(
+            &executable,
+            "#!/bin/sh\nfor arg do :; done\nprintf '%s' \"$arg\"\nexit 7\n",
+        )
+        .unwrap();
         std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
         let exit = dir.path().join("exit status");
         let prompt = "$(touch should-not-exist); 'quoted'\nnext line";

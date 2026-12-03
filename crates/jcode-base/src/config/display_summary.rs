@@ -12,29 +12,6 @@ impl Config {
         format!(
             r#"**Configuration** (`{}`)
 
-**Keybindings:**
-- Scroll up: `{}`
-- Scroll down: `{}`
-- Scroll up fallback: `{}`
-- Scroll down fallback: `{}`
-- Page up: `{}`
-- Page down: `{}`
-- Model next: `{}`
-- Model prev: `{}`
-- Effort increase: `{}`
-- Effort decrease: `{}`
-- Speed increase: `{}`
-- Speed decrease: `{}`
-- Centered toggle: `{}`
-- Prompt up: `{}`
-- Prompt down: `{}`
-- Scroll bookmark: `{}`
-- Auto-poke toggle: `{}`
-- Workspace left: `{}`
-- Workspace down: `{}`
-- Workspace up: `{}`
-- Workspace right: `{}`
-
 **Dictation:**
 - Command: `{}`
 - Mode: `{}`
@@ -133,33 +110,8 @@ impl Config {
 - Discord replies: {}
 
 *Edit the config file or set environment variables to customize.*
-*Environment variables (e.g., `JCODE_SCROLL_UP_KEY`, `JCODE_GATEWAY_ENABLED`) override file settings.*"#,
+*Environment variables (e.g., `JCODE_GATEWAY_ENABLED`) override file settings.*"#,
             path,
-            self.keybindings.scroll_up,
-            self.keybindings.scroll_down,
-            self.keybindings.scroll_up_fallback,
-            self.keybindings.scroll_down_fallback,
-            self.keybindings.scroll_page_up,
-            self.keybindings.scroll_page_down,
-            self.keybindings.model_switch_next,
-            self.keybindings.model_switch_prev,
-            self.keybindings.effort_increase,
-            self.keybindings.effort_decrease,
-            self.keybindings.speed_increase,
-            self.keybindings.speed_decrease,
-            self.keybindings.centered_toggle,
-            self.keybindings.scroll_prompt_up,
-            self.keybindings.scroll_prompt_down,
-            self.keybindings.scroll_bookmark,
-            if self.keybindings.auto_poke_toggle.trim().is_empty() {
-                "disabled"
-            } else {
-                self.keybindings.auto_poke_toggle.trim()
-            },
-            self.keybindings.workspace_left,
-            self.keybindings.workspace_down,
-            self.keybindings.workspace_up,
-            self.keybindings.workspace_right,
             if self.dictation.command.trim().is_empty() {
                 "(disabled)"
             } else {

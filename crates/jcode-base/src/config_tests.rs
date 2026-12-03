@@ -1,7 +1,7 @@
 use super::{
     AmbientConfig, Config, DiffDisplayMode, DisplayConfig, HookCommands, LatexRenderingMode,
-    McpToolsMode, ProviderConfig, SessionPickerResumeAction, SwarmSpawnMode, ToolConfig,
-    config_env_fingerprint, populate_context_limits_from_config_ref,
+    McpToolsMode, ProviderConfig, SwarmSpawnMode, ToolConfig, config_env_fingerprint,
+    populate_context_limits_from_config_ref,
 };
 use std::ffi::OsString;
 use std::path::Path;
@@ -158,24 +158,6 @@ fn todo_gate_digest_defaults_off_and_requires_explicit_opt_in() {
     assert!(enabled.features.auto_poke);
     let disabled: Config = toml::from_str("[features]\ntodo_gate_digest = false\n").unwrap();
     assert!(!disabled.features.todo_gate_digest);
-}
-
-#[test]
-fn auto_poke_toggle_key_defaults_parses_and_reports_disabled() {
-    assert_eq!(Config::default().keybindings.auto_poke_toggle, "ctrl+p");
-
-    let remapped: Config = toml::from_str("[keybindings]\nauto_poke_toggle = \"alt+p\"\n")
-        .expect("keybindings.auto_poke_toggle should parse");
-    assert_eq!(remapped.keybindings.auto_poke_toggle, "alt+p");
-
-    let disabled: Config = toml::from_str("[keybindings]\nauto_poke_toggle = \"\"\n")
-        .expect("an empty auto-poke toggle should parse");
-    assert!(disabled.keybindings.auto_poke_toggle.is_empty());
-    assert!(
-        disabled
-            .display_string()
-            .contains("- Auto-poke toggle: `disabled`")
-    );
 }
 
 #[test]
@@ -1077,34 +1059,6 @@ fn test_copy_badge_alt_label_defaults_to_auto_and_deserializes() {
     .expect("config should deserialize");
 
     assert_eq!(cfg.display.copy_badge_alt_label, "Option");
-}
-
-#[test]
-fn test_session_picker_resume_action_defaults_to_current_terminal() {
-    assert_eq!(
-        Config::default().keybindings.session_picker_enter,
-        SessionPickerResumeAction::CurrentTerminal
-    );
-    assert_eq!(
-        SessionPickerResumeAction::CurrentTerminal.alternate(),
-        SessionPickerResumeAction::NewTerminal
-    );
-}
-
-#[test]
-fn test_session_picker_resume_action_deserializes_kebab_case() {
-    let cfg: Config = toml::from_str(
-        r#"
-        [keybindings]
-        session_picker_enter = "current-terminal"
-        "#,
-    )
-    .expect("config should deserialize");
-
-    assert_eq!(
-        cfg.keybindings.session_picker_enter,
-        SessionPickerResumeAction::CurrentTerminal
-    );
 }
 
 #[test]
