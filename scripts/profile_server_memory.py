@@ -169,7 +169,7 @@ def run(args) -> None:
             sock = root / "run" / "profile-debug.sock"
             with (output / "server.log").open("w") as log:
                 server = subprocess.Popen(
-                    [str(args.binary), "--no-update", "--no-selfdev", "serve", "--socket",
+                    [str(args.binary), "--no-update", "serve", "--socket",
                      str(root / "run" / "profile.sock")], cwd=args.cwd, env=env,
                     stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
                 result["server_pid"] = server.pid

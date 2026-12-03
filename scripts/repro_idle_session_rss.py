@@ -121,7 +121,7 @@ def main() -> int:
     sock = str(run / "t.sock")
     dbg = str(run / "t-debug.sock")
     server = subprocess.Popen(
-        [args.binary, "--no-update", "--no-selfdev", "serve", "--socket", sock],
+        [args.binary, "--no-update", "serve", "--socket", sock],
         cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
         stderr=open(Path(root) / "server.log", "w"), preexec_fn=os.setsid,
     )

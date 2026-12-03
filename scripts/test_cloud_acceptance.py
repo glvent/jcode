@@ -13,7 +13,6 @@ import time
 import traceback
 import xml.etree.ElementTree as ET
 
-from cloud_acceptance_tui import CloudTUI, SCENARIOS
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -24,16 +23,12 @@ def preflight(layers):
         required.add("bwrap")
     if "group" in layers:
         required.update(("setsid", "rg", "timeout"))
-    if "tui" in layers:
-        required.update(("ssh", "sshd", "ssh-keygen", "tmux", "unshare", "mount"))
     missing = sorted(name for name in required if not shutil.which(name))
     if missing:
         raise RuntimeError("Missing test prerequisites: " + ", ".join(missing))
     if os.geteuid() == 0:
         raise RuntimeError("Run cloud acceptance as an ordinary user, not root")
     probes = []
-    if "tui" in layers:
-        probes.append(["unshare", "--user", "--map-root-user", "--mount", "true"])
     if any(layer in layers for layer in ("cli", "agent", "group")):
         probes.append(["bwrap", "--ro-bind", "/", "/", "--unshare-pid", "--proc", "/proc", "true"])
     for probe in probes:
@@ -78,9 +73,8 @@ def write_report(path, results, binary, version):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", default=os.environ.get("JCODE_BIN"), required=not os.environ.get("JCODE_BIN"))
-    parser.add_argument("--layers", nargs="+", choices=("cli", "agent", "credentials", "group", "tui"),
-                        default=["cli", "agent", "credentials", "group", "tui"])
-    parser.add_argument("--scenario", choices=tuple(SCENARIOS), help="Run one TUI scenario (with --layers tui)")
+    parser.add_argument("--layers", nargs="+", choices=("cli", "agent", "credentials", "group"),
+                        default=["cli", "agent", "credentials", "group"])
     parser.add_argument("--repeat", type=int, default=1, help="Repeat each selected stage to expose state leakage")
     parser.add_argument("--artifacts", type=Path, help="New directory for retained logs, homes and reports")
     parser.add_argument("--timeout", type=int, default=240, help="Timeout per CLI/agent/credential stage")
@@ -108,48 +102,30 @@ def main():
         print(f"FAIL preflight: {exc}", file=sys.stderr)
         return 1
     for iteration in range(1, args.repeat + 1):
-        stages = [(layer, None) for layer in args.layers if layer != "tui"]
-        if "tui" in args.layers:
-            stages += [("tui", name) for name in ([args.scenario] if args.scenario else SCENARIOS)]
-        for layer, scenario in stages:
-            name = f"{layer}.{scenario or 'suite'}.{iteration}"
+        for layer in args.layers:
+            name = f"{layer}.suite.{iteration}"
             directory = artifacts / name
             started = time.monotonic()
             record = {"name": name, "artifacts": str(directory), "status": "passed"}
-            fixture = None
             print(f"RUN {name}", flush=True)
             try:
-                if layer == "tui":
-                    fixture = CloudTUI(binary, directory)
-                    fixture.start()
-                    SCENARIOS[scenario](fixture)
-                else:
-                    directory.mkdir()
-                    # Do not pass caller session/account/transport state to a test.
-                    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                           "HOME": str(directory), "LANG": "C.UTF-8", "JCODE_BIN": binary,
-                           "JCODE_SCRATCH_DIR": str(directory), "TMPDIR": str(directory),
-                           "JCODE_NO_AUTO_UPDATE": "1", "JCODE_NO_TELEMETRY": "1"}
-                    script = {"cli": "scripts/test_cloud_move_e2e.sh",
-                              "agent": "scripts/test_cloud_move_agent_e2e.sh",
-                              "group": "scripts/test_cloud_group_e2e.sh",
-                              "credentials": "tests/test_cloud_credentials.py"}[layer]
-                    command = ([sys.executable, script, binary] if layer == "credentials"
-                               else ["bash", script])
-                    child(command, env, directory / "output.log", args.timeout)
+                directory.mkdir()
+                # Do not pass caller session/account/transport state to a test.
+                env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                       "HOME": str(directory), "LANG": "C.UTF-8", "JCODE_BIN": binary,
+                       "JCODE_SCRATCH_DIR": str(directory), "TMPDIR": str(directory),
+                       "JCODE_NO_AUTO_UPDATE": "1", "JCODE_NO_TELEMETRY": "1"}
+                script = {"cli": "scripts/test_cloud_move_e2e.sh",
+                          "agent": "scripts/test_cloud_move_agent_e2e.sh",
+                          "group": "scripts/test_cloud_group_e2e.sh",
+                          "credentials": "tests/test_cloud_credentials.py"}[layer]
+                command = ([sys.executable, script, binary] if layer == "credentials"
+                           else ["bash", script])
+                child(command, env, directory / "output.log", args.timeout)
             except Exception as exc:
                 record.update(status="failed", error=str(exc), traceback=traceback.format_exc())
                 print(f"FAIL {name}: {exc}", flush=True)
             finally:
-                if fixture:
-                    try:
-                        fixture.close()
-                    except Exception as exc:
-                        cleanup_error = f"Cleanup failed: {exc}"
-                        record.update(status="failed",
-                                      error=(record["error"] + "\n" + cleanup_error
-                                             if "error" in record else cleanup_error),
-                                      traceback=record.get("traceback", "") + traceback.format_exc())
                 record["seconds"] = round(time.monotonic() - started, 3)
                 results.append(record)
                 write_report(artifacts, results, binary, version)

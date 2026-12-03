@@ -47,7 +47,7 @@ class CloudCredentials(unittest.TestCase):
 
     def invoke(self, *args, success=True):
         result = subprocess.run(
-            [BINARY, "--no-update", "--no-selfdev", "cloud", *args],
+            [BINARY, "--no-update", "cloud", *args],
             cwd=self.work, env=self.env, capture_output=True, timeout=30,
         )
         for secret in (ACCESS, REFRESH, ROUTER_KEY, "synthetic-refreshed-access", "synthetic-refreshed-refresh"):
@@ -244,7 +244,7 @@ class CloudCredentials(unittest.TestCase):
         result = self.return_home(success=False)
         self.assertIn(b"remains on the cloud host", result.stderr)
         remote_env = dict(self.env, JCODE_HOME=str(self.remote))
-        where = subprocess.run([BINARY, "--no-update", "--no-selfdev", "cloud", "where", "--session",
+        where = subprocess.run([BINARY, "--no-update", "cloud", "where", "--session",
                                 "cloud-auth-test", "--json"], env=remote_env, capture_output=True, timeout=10)
         self.assertEqual(where.returncode, 0, where.stderr.decode())
         self.assertEqual(json.loads(where.stdout)[0]["location"], "local")

@@ -164,9 +164,9 @@ docker run --rm \
         # Exercise the exact portable binary before packaging. Cloud upgrades
         # must not publish an artifact that cannot complete the handoff protocol.
         built="$CARGO_TARGET_DIR/$JCODE_COMPAT_TARGET/$JCODE_COMPAT_PROFILE/jcode"
-        "$built" --no-update --no-selfdev --version
+        "$built" --no-update --version
         for command in receive credentials router-credentials cancel-return; do
-          "$built" --no-update --no-selfdev cloud "$command" --help >/dev/null
+          "$built" --no-update cloud "$command" --help >/dev/null
         done
         # Running inside the baseline image also checks dynamic dependencies;
         # check symbol versions explicitly so a newer accidental sysroot fails.
@@ -259,7 +259,7 @@ ls -lh "$out_dir/$artifact" "$out_dir/$artifact.tar.gz"
 if [[ -n "$git_hash" ]]; then
   # `version` prints e.g. "version\tv0.61.2 (268913473)", so take the whole
   # value rather than just the first whitespace-separated field.
-  embedded="$("$out_dir/$artifact.bin" --no-update --no-selfdev version 2>/dev/null \
+  embedded="$("$out_dir/$artifact.bin" --no-update version 2>/dev/null \
     | awk -F'\t' '$1 == "version" { print $2 }')"
   if [[ -n "$embedded" && "$embedded" != *"$git_hash"* ]]; then
     echo "error: embedded build metadata reports '$embedded' but the tree is at '$git_hash'" >&2

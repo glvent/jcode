@@ -59,7 +59,6 @@ graph TB
     subgraph "Outputs"
         MG[(Memory Graph<br/>consolidated)]
         CM[Commits & Changes]
-        IW[Info Widget<br/>TUI display]
     end
 
     EV -->|wake early| RC
@@ -79,10 +78,6 @@ graph TB
     AU --> RC
     AC --> RC
 
-    QC --> IW
-    SC --> IW
-    GD --> IW
-    WK --> IW
 
     style EV fill:#fff3e0
     style TM fill:#fff3e0
@@ -731,47 +726,7 @@ Key constraints for ambient:
 - **Small, focused changes** — no large refactors without user request
 - **Session transcript** — full log of every action, sent as summary after each cycle
 - **Respects .gitignore and sensitive files** — same security rules as interactive mode
-- **Can be reviewed** — user sees ambient work in the TUI and pending permission requests
-
----
-
-## Info Widget
-
-The TUI displays ambient mode status alongside existing widgets (memory, tokens, etc.).
-
-### Widget Content
-
-```
-╭─ Ambient ─────────────────────────╮
-│ ● Running (garden + scout)        │
-│ Queue: 2 items (next: check CI)   │
-│ Last: 12m ago — pruned 3, merged 1│
-│ Next: ~18m (adaptive)             │
-│ Budget: ██████░░░░ 58% remaining  │
-╰───────────────────────────────────╯
-```
-
-**Fields:**
-
-| Field | Description |
-|-------|-------------|
-| **Status** | `idle` / `running (detail)` / `scheduled` / `paused (rate limited)` |
-| **Queue** | Count of scheduled items + preview of next one's context |
-| **Last cycle** | Time since last run + summary of what it did |
-| **Next wake** | Estimated time until next cycle (from adaptive calculator) |
-| **Budget** | Visual bar showing usage: user + ambient + remaining headroom |
-
-### Budget Breakdown
-
-The budget bar shows three segments:
-
-```
-User usage     Ambient usage    Remaining
-████████████   ████             ░░░░░░░░░░
-   45%           12%               43%
-```
-
-This gives the user immediate visibility into whether ambient is being too aggressive.
+- **Can be reviewed** — users can inspect pending requests with `jcode permissions`
 
 ---
 
@@ -929,7 +884,7 @@ This is a distributed systems problem that will be addressed once ambient is sta
 ## Implementation Status
 
 Ambient mode is shipped. The runtime loop, persistent scheduling, memory garden,
-proactive work flow, channel integration, configuration, tools, and TUI status
+proactive work flow, channel integration, configuration, tools, and runtime status
 display are implemented. The source of truth for current behavior is
 `crates/jcode-app-core/src/ambient/`; remaining enhancements are tracked as
 GitHub issues rather than in the original design checklist.

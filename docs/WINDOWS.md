@@ -1,6 +1,6 @@
 # Windows Support
 
-Jcode supports Windows as a first-class platform. The Windows implementation uses native named pipes, Windows process management, PowerShell installation, and platform-specific launch-hotkey integration.
+Jcode supports Windows as a first-class platform. The Windows implementation uses native named pipes, Windows process management and PowerShell installation.
 
 ## Support status
 
@@ -18,10 +18,10 @@ PowerShell 5.1 or later is required by the installer. The x64 build is the defau
 
 ## Install
 
-Open PowerShell and run:
+In a checkout of this fork, open PowerShell and run:
 
 ```powershell
-irm https://jcode.sh/install.ps1 | iex
+.\scripts\install.ps1
 ```
 
 The installer:
@@ -32,22 +32,12 @@ The installer:
 4. Installs immutable, stable, and launcher copies under `%LOCALAPPDATA%\jcode`.
 5. Adds `%LOCALAPPDATA%\jcode\bin` to the user `PATH`.
 
-Alacritty installation and the global launch hotkey are optional and are no longer installed automatically. To request both explicitly:
-
-```powershell
-$script = [scriptblock]::Create((irm https://jcode.sh/install.ps1))
-& $script -ConfigureAlacritty -ConfigureHotkey
-```
-
-Jcode can also offer these options interactively after launch.
-
 If a release does not contain a matching prebuilt Windows asset, the installer
 fails with an actionable message rather than silently starting a long build.
 To explicitly allow a source build:
 
 ```powershell
-$script = [scriptblock]::Create((irm https://jcode.sh/install.ps1))
-& $script -BuildFromSource
+.\scripts\install.ps1 -BuildFromSource
 ```
 
 Source builds require Git, Rust, and Visual Studio 2022 Build Tools with the
@@ -68,7 +58,7 @@ Get-Command jcode
 Get-FileHash (Get-Command jcode).Source -Algorithm SHA256
 ```
 
-Compare the hash with `SHA256SUMS` on the matching [GitHub release](https://github.com/1jehuang/jcode/releases/latest).
+Compare the hash with `SHA256SUMS` on the matching [GitHub release](https://github.com/glvent/jcode/releases/latest).
 
 After Authenticode signing is enabled, this must report `Valid`:
 
@@ -90,9 +80,6 @@ Do not tell users to disable Defender, add exclusions, or bypass a named malware
 The Windows setup is deliberately designed to avoid unnecessary suspicious behavior:
 
 - Release downloads are verified against `SHA256SUMS`.
-- Optional terminal and global-hotkey setup requires explicit consent.
-- The old hidden VBScript startup trampoline has been removed.
-- The hotkey listener uses a direct PowerShell shortcut with `RemoteSigned`, not `ExecutionPolicy Bypass`.
 - Release binaries are built on GitHub-hosted Windows runners and tested before publication.
 
 ## Enable Authenticode signing
@@ -102,7 +89,7 @@ The release workflow supports [Azure Artifact Signing](https://azure.microsoft.c
 This is a one-time owner setup and may require Azure billing and organization or identity verification:
 
 1. Create an Artifact Signing account and a public-trust certificate profile.
-2. Create a Microsoft Entra application or managed identity with a federated credential for `1jehuang/jcode` GitHub Actions.
+2. Create a Microsoft Entra application or managed identity with a federated credential for `glvent/jcode` GitHub Actions.
 3. Grant it the **Artifact Signing Certificate Profile Signer** role on the certificate profile.
 4. Add these GitHub Actions secrets:
    - `AZURE_CLIENT_ID`
@@ -146,7 +133,6 @@ Windows is covered by:
 
 Unix domain sockets are replaced by Windows named pipes under `crates/jcode-base/src/transport/windows.rs`. Platform-specific filesystem, process, update, and replacement behavior is selected at compile time with `#[cfg(windows)]`, so Windows support does not add runtime branching to Unix builds.
 
-Windows launch-hotkey setup is implemented in `crates/jcode-setup-hints/src/windows_setup.rs` and is only installed after explicit user consent.
 
 ## Reporting Windows problems
 

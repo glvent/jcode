@@ -122,7 +122,7 @@ export PATH="$W:$PATH"
 export JCODE_HOME=$W/local-home JCODE_CLOUD_TRANSPORT=cloud-transport JCODE_CLOUD_HOST_LABEL=laptop-e2e
 export "${MODEL_ENV[@]}"
 unset JCODE_SESSION_ID JCODE_SOCKET
-RUN=(timeout --kill-after=5s 90s "$JCODE_BIN" --no-update --no-selfdev --provider openai-compatible --model fake-model)
+RUN=(timeout --kill-after=5s 90s "$JCODE_BIN" --no-update --provider openai-compatible --model fake-model)
 CLOUD() { timeout --kill-after=5s 90s "$W/cloud-transport" "$1"; }
 
 mkdir -p "$REPO"; cd "$REPO"; git init -q -b main
@@ -136,7 +136,7 @@ echo "   session $SID"
 if grep -q '\[model\] ack' "$W/t1.json"; then pass "local turn produced a reply"; else fail "local turn"; fi
 
 echo "== move"
-timeout --kill-after=5s 90s "$JCODE_BIN" --no-update --no-selfdev cloud move --session "$SID" --host cloud-e2e --remote-binary /opt/jcode/jcode --json > "$W/move.json"
+timeout --kill-after=5s 90s "$JCODE_BIN" --no-update cloud move --session "$SID" --host cloud-e2e --remote-binary /opt/jcode/jcode --json > "$W/move.json"
 pass "moved"
 
 echo "== local copy refuses to run"
@@ -152,7 +152,7 @@ fi
 [[ $(wc -l < "$W/model.log") == "$REQS_BEFORE" ]] || fail "blocked run contacted provider"
 
 echo "== cloud turn (continues the same conversation)"
-CLOUD "cd $REPO_Q && jcode --no-update --no-selfdev --provider openai-compatible --model fake-model --resume $SID run --json 'continue the task'" > "$W/t2.json"
+CLOUD "cd $REPO_Q && jcode --no-update --provider openai-compatible --model fake-model --resume $SID run --json 'continue the task'" > "$W/t2.json"
 if grep -q 'saw_cloud_notice=True' "$W/t2.json"; then
   pass "cloud model saw the migration notice"
 else
@@ -169,7 +169,7 @@ PY
 CLOUD "cd $REPO_Q && echo 'cloud edit' > b.txt"
 
 echo "== return"
-timeout --kill-after=5s 90s "$JCODE_BIN" --no-update --no-selfdev cloud return --session "$SID" --json > "$W/ret.json"
+timeout --kill-after=5s 90s "$JCODE_BIN" --no-update cloud return --session "$SID" --json > "$W/ret.json"
 if grep -q '"result": "applied"' "$W/ret.json"; then
   pass "cloud edit merged back"
 else

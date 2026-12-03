@@ -40,7 +40,7 @@ TRANSPORT
 chmod +x "$W/bin/ssh"
 export PATH="$W/bin:$PATH" JCODE_CLOUD_REMOTE_BINARY=/tmp/jcode-env-test
 cd "$REPO"
-run_env() { "$JCODE_BIN" --no-update --no-selfdev cloud env "$@"; }
+run_env() { "$JCODE_BIN" --no-update cloud env "$@"; }
 assert_status() {
   python3 - "$1" "$2" <<'PY'
 import json, sys

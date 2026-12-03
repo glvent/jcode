@@ -191,7 +191,7 @@ binary="$repo_root/target/x86_64-unknown-linux-gnu/release/jcode"
 
 # Verify binary version matches tag + short sha.
 short_sha=$(git rev-parse --short "$sha")
-"$binary" --no-update --no-selfdev --version | grep -F -- "$tag ($short_sha)"
+"$binary" --no-update --version | grep -F -- "$tag ($short_sha)"
 
 # Optional manylinux2014 glibc 2.17 runtime smoke test when Docker is available.
 current_step="docker_smoke_test"
@@ -203,7 +203,7 @@ if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
     --mount "type=bind,src=$binary,dst=/input/jcode,readonly" \
     --entrypoint /bin/bash "$image" -c '
       set -euo pipefail
-      /input/jcode --no-update --no-selfdev --version
+      /input/jcode --no-update --version
     '
 fi
 

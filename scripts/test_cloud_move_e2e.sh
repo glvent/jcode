@@ -108,10 +108,10 @@ export JCODE_CLOUD_HOST_LABEL=laptop-e2e
 export JCODE_NO_AUTO_UPDATE=1
 export JCODE_NO_TELEMETRY=1
 unset JCODE_SESSION_ID JCODE_SOCKET
-J() { timeout --kill-after=5s 90s "$JCODE_BIN" --no-update --no-selfdev "$@"; }
+J() { timeout --kill-after=5s 90s "$JCODE_BIN" --no-update "$@"; }
 # Local client used for returns. Set RETURN_JCODE_BIN to simulate a local
 # update between `cloud move` and `cloud return`.
-JR() { timeout --kill-after=5s 90s "${RETURN_JCODE_BIN:-$JCODE_BIN}" --no-update --no-selfdev "$@"; }
+JR() { timeout --kill-after=5s 90s "${RETURN_JCODE_BIN:-$JCODE_BIN}" --no-update "$@"; }
 CLOUD() { timeout --kill-after=5s 90s "$W/cloud-transport" "JCODE_HOME=/home/cloud/.jcode $*"; }
 RB=(--host cloud-e2e --remote-binary /opt/jcode/jcode-under-test)
 

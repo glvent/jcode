@@ -42,13 +42,11 @@ graph TB
         SM[SMS / Text]
         DN[Desktop Notification]
         WH[Webhook]
-        TUI[TUI Widget]
     end
 
     subgraph "User Review"
         PH[Phone / Email]
         CLI[jcode safety review]
-        TW[TUI Review Panel]
     end
 
     A --> CL
@@ -62,11 +60,9 @@ graph TB
     NF --> SM
     NF --> DN
     NF --> WH
-    NF --> TUI
 
     PH -->|approve/deny| RQ
     CLI -->|approve/deny| RQ
-    TW -->|approve/deny| RQ
     RQ -->|decision| A
 
     AUTO --> TL
@@ -176,7 +172,7 @@ sequenceDiagram
         AG->>AG: Skip this action, continue with next task
     end
 
-    US->>RQ: Approve (via email link / CLI / TUI)
+    US->>RQ: Approve (via email link / CLI)
     RQ->>AG: Permission granted
 
     alt Agent waited
@@ -242,21 +238,18 @@ graph LR
         SM[SMS<br/>Twilio / similar]
         DN[Desktop<br/>notify-send / Wayland]
         WH[Webhook<br/>custom HTTP POST]
-        TUI[TUI Widget<br/>in-app badge]
     end
 
     ND --> EM
     ND --> SM
     ND --> DN
     ND --> WH
-    ND --> TUI
 
     style ND fill:#e3f2fd
     style EM fill:#fff3e0
     style SM fill:#fff3e0
     style DN fill:#fff3e0
     style WH fill:#fff3e0
-    style TUI fill:#e8f5e9
 ```
 
 **Channel priority:** Users configure which channels to use and in what order. Notifications are sent to all enabled channels simultaneously.
@@ -379,7 +372,6 @@ Budget: 62% remaining today
 
 - **Always:** Written to `~/.jcode/ambient/transcripts/YYYY-MM-DD-HHMMSS.json`
 - **If email enabled:** Summary sent after each cycle (respecting batch interval)
-- **If TUI open:** Summary shown in ambient info widget
 - **CLI:** `jcode ambient log` to view recent transcripts
 
 ---
@@ -397,34 +389,9 @@ Budget: 62% remaining today
 
 ### Review Interfaces
 
-**1. TUI (when jcode is open)**
+Use `jcode permissions` to review pending requests from the CLI.
 
-A review panel showing pending requests:
-
-```
-╭─ Safety Review (1 pending) ──────────────────╮
-│                                               │
-│ [HIGH] Create PR for auth test fixes          │
-│ Branch: ambient/fix-auth-tests                │
-│ Files: 3 changed (+42 -18)                    │
-│ Rationale: Found 3 failing tests in auth      │
-│ module during ambient scout.                  │
-│                                               │
-│ [a] Approve  [d] Deny  [v] View diff         │
-╰───────────────────────────────────────────────╯
-```
-
-**2. CLI**
-
-```bash
-jcode safety review           # Interactive review of pending requests
-jcode safety list             # List all pending requests
-jcode safety approve <id>     # Approve a specific request
-jcode safety deny <id>        # Deny a specific request
-jcode safety log              # View decision history
-```
-
-**3. Email / Remote**
+**Email / Remote**
 
 Notification emails include approve/deny links. These hit a local webhook (or use a relay service) to record the decision.
 
@@ -476,7 +443,7 @@ impl SafetySystem {
     /// Get pending requests
     pub fn pending_requests(&self) -> Vec<PermissionRequest>;
 
-    /// Record a decision (from TUI, CLI, or remote)
+    /// Record a decision (from CLI or remote)
     pub fn record_decision(&self, request_id: &str, decision: Decision) -> Result<()>;
 }
 
@@ -523,7 +490,6 @@ pub enum Urgency {
 - [ ] SMS (Twilio or similar)
 
 ### Phase 3: Review Interfaces
-- [ ] TUI review panel
 - [ ] CLI commands (`jcode safety review/list/approve/deny/log`)
 - [ ] Email approve/deny links (relay service)
 

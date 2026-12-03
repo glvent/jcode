@@ -74,11 +74,11 @@ tar xzf "$upload/runtime.tar.gz" --no-same-owner --no-same-permissions -C "$uplo
 probe() {
   env -u JCODE_RUNTIME_RELEASE_SEMVER -u JCODE_RUNTIME_RELEASE_GIT_HASH \
     -u JCODE_RUNTIME_RELEASE_GIT_DATE -u JCODE_RUNTIME_RELEASE_GIT_TAG \
-    "$1" --no-update --no-selfdev --version
+    "$1" --no-update --version
 }
 probe "$upload/payload/jcode"
 for command in receive credentials router-credentials cancel-return replace-receive group-protocol; do
-  "$upload/payload/jcode" --no-update --no-selfdev cloud "$command" --help >/dev/null
+  "$upload/payload/jcode" --no-update cloud "$command" --help >/dev/null
 done
 # Serialize publication/activation. A stale lock requires manual inspection,
 # never delete a lock that may belong to another live deployment.

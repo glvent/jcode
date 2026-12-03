@@ -110,7 +110,7 @@ def run_jcode(sessions: int, turns: int, cwd: str, model: str, memory: bool) -> 
     main_sock = str(run / "bench.sock")
     dbg_sock = str(run / "bench-debug.sock")
     server = subprocess.Popen(
-        [jcode, "--no-update", "--no-selfdev", "serve", "--socket", main_sock],
+        [jcode, "--no-update", "serve", "--socket", main_sock],
         cwd=cwd,
         env=env,
         stdin=subprocess.DEVNULL,

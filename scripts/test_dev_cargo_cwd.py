@@ -60,7 +60,7 @@ class CargoWorkingDirectoryTests(unittest.TestCase):
         self.assertEqual(Path(self.metadata(self.project, child_shell=True)["workspace_root"]), self.project)
 
     def test_jcode_root_and_member_keep_wrapper_policy(self):
-        for cwd in [REPO, REPO / "crates/jcode-tui"]:
+        for cwd in [REPO, REPO / "crates/jcode-app-core"]:
             with self.subTest(cwd=cwd):
                 self.assertEqual(Path(self.metadata(cwd)["workspace_root"]), REPO)
 

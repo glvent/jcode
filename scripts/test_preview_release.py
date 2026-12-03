@@ -381,7 +381,7 @@ class ArmArchiveRuntimeTests(unittest.TestCase):
         calls = []
         def execute(args, **kwargs):
             self.assertEqual(Path(args[0]).read_bytes(), self.binary)
-            self.assertEqual(args[1:3], ["--no-update", "--no-selfdev"])
+            self.assertEqual(args[1:3], ["--no-update"])
             self.assertTrue(kwargs["check"])
             self.assertEqual(kwargs["timeout"], 60)
             calls.append(args[3:])

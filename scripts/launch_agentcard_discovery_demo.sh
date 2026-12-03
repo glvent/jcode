@@ -51,7 +51,7 @@ kitty \
   --title "Jcode AgentCard Discovery Demo" \
   --directory "$DEMO_DIR" \
   "$JCODE_BIN" \
-  --no-selfdev \
+  \
   --no-update \
   --model "$MODEL" \
   --disable-base-tools \

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="1jehuang/jcode"
-RELEASE_METADATA_BASE="${JCODE_RELEASE_METADATA_BASE:-https://jcode.sh/releases}"
+REPO="glvent/jcode"
+RELEASE_METADATA_BASE="${JCODE_RELEASE_METADATA_BASE:-https://github.com/$REPO/releases/download}"
 IS_WINDOWS=false
 IS_TERMUX=false
 INSTALL_STAGE="startup"
@@ -368,7 +368,7 @@ if [ -z "$VERSION" ]; then
       VERSION="$GITHUB_VERSION"
     elif valid_release_tag "$METADATA_VERSION"; then
       VERSION="$METADATA_VERSION"
-      info "GitHub release lookup unavailable; using cached jcode.sh metadata ($VERSION)."
+      info "GitHub release lookup unavailable; using configured release metadata ($VERSION)."
     fi
   fi
 fi
@@ -673,23 +673,8 @@ fi
 
 if [ "$(uname -s)" = "Darwin" ]; then
   xattr -d com.apple.quarantine "$dest_version_dir/$bin_name" 2>/dev/null || true
-  # Generate the architecture-matched, faceless notification broker from the
-  # verified binary and remove legacy CLI launcher bundles from ~/Applications.
-  # Jcode Desktop is the only Spotlight/Launchpad entry. Best-effort here: the
-  # first interactive jcode launch performs the same version-gated repair.
-  if "$launcher_path" setup-launcher </dev/null >/dev/null 2>&1; then
-    info "Installed macOS turn-notification helper."
-  fi
-fi
 
-hotkey_setup_ready=false
-case "$(uname -s)" in
-Darwin|Linux)
-  if "$launcher_path" setup-hotkey </dev/null >/dev/null 2>&1; then
-    hotkey_setup_ready=true
-  fi
-  ;;
-esac
+fi
 
 # Retire any background server still running the old binary so the freshly
 # installed version is picked up without the user having to kill a daemon by
@@ -855,14 +840,6 @@ else
   echo ""
   info "✅ jcode $VERSION installed successfully!"
   echo ""
-
-  if [ "$(uname -s)" = "Darwin" ]; then
-    if [ "$hotkey_setup_ready" = true ]; then
-      info "Global hotkey ready: Cmd+; launches a new jcode from anywhere, system-wide"
-    else
-      info "Tip: run 'jcode setup-hotkey' so Cmd+; launches jcode system-wide on macOS"
-    fi
-  fi
 
   if command -v jcode >/dev/null 2>&1; then
     info "Run 'jcode' to get started."

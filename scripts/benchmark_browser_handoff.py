@@ -291,7 +291,7 @@ def environment(runtime, mode="normal"):
 
 
 def start_server(binary, socket, env, log):
-    process = subprocess.Popen([binary, '--no-update', '--no-selfdev', '--socket', str(socket),
+    process = subprocess.Popen([binary, '--no-update', '--socket', str(socket),
                                 'serve', '--server-name', 'browser-handoff-benchmark'],
                                stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
     try:
@@ -330,7 +330,7 @@ def run_trial(args, fixture, runtime, output, index, mode, task="navigation", ph
     (trial_dir / 'prompt.txt').write_text(prompt)
     socket = runtime / 'server.sock'
     env = environment(runtime, mode)
-    command = [args.binary, '--no-update', '--no-selfdev', '--socket', str(socket),
+    command = [args.binary, '--no-update', '--socket', str(socket),
                '--model', args.model, '-C', str(workspace)]
     if args.provider:
         command += ['--provider', args.provider]

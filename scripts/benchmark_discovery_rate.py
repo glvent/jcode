@@ -403,7 +403,6 @@ def run_trial(args: argparse.Namespace, case: RateCase, trial: int, socket_path:
         args.jcode,
         "--socket",
         str(socket_path),
-        "--no-selfdev",
         "--no-update",
         "--model",
         args.model,

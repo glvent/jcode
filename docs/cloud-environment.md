@@ -65,7 +65,7 @@ sessions still revokes access. Ordinary resumes do not create a new grant.
 This is conditional, not guaranteed availability. The TUI invokes:
 
 ```text
-jcode --no-update --no-selfdev cloud env fulfill --session SESSION_ID
+jcode --no-update cloud env fulfill --session SESSION_ID
 ```
 
 The request is read from stdin, not a command argument. The caller must set both

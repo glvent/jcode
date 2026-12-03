@@ -183,10 +183,7 @@ must not be empty. `remove`, `add.after`, and `update.lane_after` also reference
 task names. Ambiguous names in legacy saved lists are rejected rather than
 selecting an arbitrary task. Saved items
 carry this setting as `lane_after`. Cancelled or deleted prerequisites do not
-satisfy the dependency. The TUI shows concise `tests: after 1/1 · met`
-progress and does not dim a prerequisite-ready lane merely because its phase is
-later. This note describes the prerequisite gate, not the lane's lifecycle or
-other blockers.
+satisfy the dependency.
 
 ## Cancelling a todo
 
@@ -230,7 +227,6 @@ A todo has no "blocked" state. An unfinished todo keeps receiving automatic cont
 
 These are conditions on unfinished work, not lifecycle statuses: keep the todo pending or in progress. A failed command, a retry, an approval, or a decision is not a reason to pause: `requires_user_auth` is only for authentication the agent cannot perform itself. `waiting_on` also accepts a bare list of IDs. Both todo pauses clear automatically when the todo is completed or cancelled.
 
-The TUI shows the waiting reason on the todo row, marks a required login with **✋ Needs your login**, and lists a goal that cannot complete in the footer above the composer. Independent work stays actionable in every case.
 
 The former `external_blocker` and `completely_blocked` item fields were removed. Saved todos that still carry them load as ordinary actionable todos, and a tool call that sends them is rejected with a pointer to the fields above.
 

@@ -417,7 +417,7 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/package_preview_linux_hosted.sh
-          dist/jcode-linux-x86_64 --no-update --no-selfdev --version | tee "$RUNNER_TEMP/version.txt"
+          dist/jcode-linux-x86_64 --no-update --version | tee "$RUNNER_TEMP/version.txt"
           grep -F "jcode ${RELEASE_TAG} " "$RUNNER_TEMP/version.txt"
 
       - name: Package ARM64 (runtime acceptance runs on native ARM)

@@ -230,7 +230,7 @@ def main():
         processes.append(process)
         return process
     try:
-        daemon = launch('daemon', [binary, '--no-update', '--no-selfdev', '--provider', 'jcode', 'serve'])
+        daemon = launch('daemon', [binary, '--no-update', '--provider', 'jcode', 'serve'])
         wait_socket(Path(env['JCODE_SOCKET']), daemon)
         debug = root / 'runtime/daemon-debug.sock'
         wait_socket(debug, daemon)

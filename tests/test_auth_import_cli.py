@@ -39,7 +39,7 @@ class ImportCLI(unittest.TestCase):
                     'HTTP_PROXY': 'http://127.0.0.1:9', 'ALL_PROXY': 'http://127.0.0.1:9', 'NO_PROXY': ''}
 
     def command(self, provider='openai'):
-        return [BINARY, '--no-update', '--no-selfdev', 'auth', 'import', '--provider', provider, '--stdin', '--json']
+        return [BINARY, '--no-update', 'auth', 'import', '--provider', provider, '--stdin', '--json']
 
     def run_import(self, payload, provider='openai'):
         result = subprocess.run(self.command(provider), input=payload, capture_output=True, env=self.env, timeout=10)

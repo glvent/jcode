@@ -151,14 +151,14 @@ def _query_cloud_counts() -> dict:
     """Do not provision cloud machines just to display a status indicator."""
     try:
         jcode = str(Path.home() / ".local/bin/jcode")
-        status = _run([jcode, "--no-update", "--no-selfdev", "cloud", "machine", "status"]).stdout
+        status = _run([jcode, "--no-update", "cloud", "machine", "status"]).stdout
         offline = any(state in status for state in
                       ("`: stopped", "`: sleeping", "`: not provisioned"))
         if "`: running" not in status and not offline:
             raise ValueError("machine state unavailable")
         root = Path.home() / ".jcode/cloud"
         hosts = [] if offline else [(root / "ssh_config", "jcode-cloud")]
-        machines = json.loads(_run([jcode, "--no-update", "--no-selfdev", "cloud",
+        machines = json.loads(_run([jcode, "--no-update", "cloud",
                                     "ephemeral", "list", "--json"]).stdout)
         if not isinstance(machines, list):
             raise ValueError("invalid cloud inventory")

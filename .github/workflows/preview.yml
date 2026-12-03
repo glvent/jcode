@@ -188,7 +188,7 @@ jobs:
           fi
           # Never execute cross-built ARM on the x86 packaging caller.
           if [ "$TARGET" != aarch64-unknown-linux-gnu ]; then
-            "dist/$ARTIFACT$extension" --no-update --no-selfdev --version | tee "$RUNNER_TEMP/preview-version.txt"
+            "dist/$ARTIFACT$extension" --no-update --version | tee "$RUNNER_TEMP/preview-version.txt"
             grep -F "$JCODE_BUILD_SEMVER" "$RUNNER_TEMP/preview-version.txt"
           fi
           tar czf "dist/$ARTIFACT.tar.gz" -C dist "$ARTIFACT$extension"
@@ -196,7 +196,7 @@ jobs:
         if: matrix.compat == true
         shell: bash
         run: |
-          dist/jcode-linux-x86_64 --no-update --no-selfdev --version | tee "$RUNNER_TEMP/preview-version.txt"
+          dist/jcode-linux-x86_64 --no-update --version | tee "$RUNNER_TEMP/preview-version.txt"
           grep -F "$JCODE_BUILD_SEMVER" "$RUNNER_TEMP/preview-version.txt"
       - name: Verify locked source
         shell: bash

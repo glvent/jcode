@@ -55,7 +55,7 @@ def main():
                 (jcode / 'config.toml').write_text('[provider]\ndefault_provider = "openai-compatible"\n[server]\nmobile_push = false\n')
 
                 def run(*arguments, expected=0):
-                    result = subprocess.run([str(binary), '--no-update', '--no-selfdev', *arguments], env=env, cwd=root, capture_output=True, text=True, timeout=60)
+                    result = subprocess.run([str(binary), '--no-update', *arguments], env=env, cwd=root, capture_output=True, text=True, timeout=60)
                     if result.returncode != expected:
                         raise AssertionError(f'{arguments}: exit {result.returncode}\n{result.stdout}\n{result.stderr}')
                     return result

@@ -4,16 +4,6 @@
 
 - Jcode Desktop is in a separate repository.
 
-## TUI style
-
-- UI chrome must not wrap: startup headers, account rows, status labels, and
-  other compact UI rows should fit their available terminal-cell width or
-  truncate with an ellipsis. Count Unicode display cells, not characters.
-  Preserve one logical row per visual row, including at narrow widths.
-  Chat prose and other intentionally multiline content may wrap normally.
-- Reuse the info widget's limit-bar renderer for usage indicators instead of
-  introducing a different bar glyph, color, or used/remaining convention.
-
 ## Development Workflow
 
 - **Commit and push as you go** - Make small, scoped commits and push them to
@@ -77,12 +67,7 @@ same private `TMPDIR`: background task status and output use the OS temp
 folder (`$TMPDIR/jcode-bg-tasks`), not `JCODE_HOME`. Without this, an isolated
 benchmark and the regular daemon can see each other's background tasks.
 
-`cargo build` alone proves nothing about behavior. `jcode run` and interactive
-sessions are served by the long-lived daemon at
-`~/.jcode/builds/shared-server/jcode`, which is a symlink into
-`~/.jcode/builds/versions/<version>/`. Until that symlink is repointed and the
-daemon restarted (`jcode self-dev --build`), a freshly built binary is inert and
-every runtime check silently measures the old code.
+A headless run hosts its agent in-process. Tools such as swarm use the selected daemon socket. SDK clients use the running daemon, which may run a different binary from the local build.
 
 To test a change without disturbing the shared daemon or the caller's session,
 run your build against its own socket:

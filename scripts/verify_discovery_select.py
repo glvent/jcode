@@ -125,7 +125,7 @@ def main() -> int:
         workspace.mkdir()
 
         server_process = subprocess.Popen(
-            [jcode, "--socket", str(socket), "--no-selfdev", "--no-update", "serve",
+            [jcode, "--socket", str(socket), "--no-update", "serve",
              "--server-name", f"discovery-e2e-{os.getpid()}"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

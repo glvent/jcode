@@ -88,9 +88,9 @@ TRANSPORT
 } > "$W/transport"
 chmod +x "$W/transport"
 export JCODE_SOCKET="$RUNTIME/local/local.sock"
-setsid "$JCODE_BIN" --no-update --no-selfdev serve > "$W/local-daemon.log" 2>&1 &
+setsid "$JCODE_BIN" --no-update serve > "$W/local-daemon.log" 2>&1 &
 PIDS+=("$!")
-setsid "$W/transport" '/tmp/jcode-group-test --no-update --no-selfdev serve' > "$W/cloud-daemon.log" 2>&1 &
+setsid "$W/transport" '/tmp/jcode-group-test --no-update serve' > "$W/cloud-daemon.log" 2>&1 &
 PIDS+=("$!")
 python3 - "$RUNTIME/local/local-debug.sock" "$RUNTIME/cloud/cloud-debug.sock" <<'PY'
 import pathlib,sys,time
@@ -100,13 +100,13 @@ for name in sys.argv[1:]:
         if time.monotonic()>until: raise AssertionError('daemon did not start: '+name)
         time.sleep(.05)
 PY
-if "$JCODE_BIN" --no-update --no-selfdev debug sessions --socket "$JCODE_SOCKET" > "$W/debug-output" 2> "$W/debug-error"; then
+if "$JCODE_BIN" --no-update debug sessions --socket "$JCODE_SOCKET" > "$W/debug-output" 2> "$W/debug-error"; then
   echo 'FAIL: group migration must not require unrestricted debug control' >&2
   exit 1
 fi
 cd "$REPO"
 move_group() {
-  timeout --kill-after=5s 90s "$JCODE_BIN" --no-update --no-selfdev cloud move --session group-root \
+  timeout --kill-after=5s 90s "$JCODE_BIN" --no-update cloud move --session group-root \
     --host fixture-cloud --remote-binary /tmp/jcode-group-test --transport "$W/transport" \
     --include-session independent --json "$@"
 }
@@ -171,7 +171,7 @@ if rg -q 'synthetic-group-resource' "$W/preview.json" "$W/recovered.json" "$W/un
   exit 1
 fi
 # Single-member return must not silently split a migrated group.
-if "$JCODE_BIN" --no-update --no-selfdev cloud return --session group-worker \
+if "$JCODE_BIN" --no-update cloud return --session group-worker \
     --host fixture-cloud --remote-binary /tmp/jcode-group-test --transport "$W/transport" > "$W/return.json" 2> "$W/return.err"; then
   echo 'FAIL: partial group return was allowed' >&2
   exit 1

@@ -11,12 +11,11 @@ model. The backend implementation lives in the separate
 `jcode cloud ephemeral` addresses a separate machine collection. It never uses
 `cloud move` or copies a live local session, its repository, or provider credentials.
 Each machine has its own SSH identity and pinned host-key file under
-`~/.jcode/cloud/ephemeral/<machine-id>/`. Native SSH attachment renders the actual
-Jcode TUI locally while the server and tools run remotely. No tmux is needed.
+`~/.jcode/cloud/ephemeral/<machine-id>/`.
 
 Every create request has a hard lifetime of 300 through 86,400 seconds, defaulting
 to one hour. The lifetime includes provisioning, bootstrap and disconnected time.
-Closing the TUI does not end the job or extend its deadline. The backend is
+Disconnecting does not end the job or extend its deadline. The backend is
 responsible for TTL enforcement, automatic deletion, resource limits, ownership
 checks, VM credential revocation and cloud resource cleanup. **All files on the
 machine are disposable. Export results before expiry or termination.**
@@ -50,9 +49,6 @@ jcode cloud ephemeral status cm_0123456789abcdef0123456789abcdef --json
 
 # Execute commands, preserving stdin and stdout for upload/download pipelines.
 jcode cloud ephemeral exec cm_0123456789abcdef0123456789abcdef -- uname -m
-
-# Attach the real Jcode TUI. This waits for the new machine's SSH readiness.
-jcode cloud ephemeral attach cm_0123456789abcdef0123456789abcdef
 
 # Irreversible: destroys this ephemeral machine and its disk.
 jcode cloud ephemeral terminate cm_0123456789abcdef0123456789abcdef --yes --json
@@ -98,7 +94,7 @@ For example, with a supported candidate and a deliberately selected model:
 
 ```sh
 jcode cloud ephemeral exec "$ID" -- bash -lc \
-  'nohup "$HOME/bench/jcode" --no-update --no-selfdev --provider jcode --model MODEL --socket /run/user/1000/bench.sock serve > "$HOME/bench/server.log" 2>&1 < /dev/null &'
+  'nohup "$HOME/bench/jcode" --no-update --provider jcode --model MODEL --socket /run/user/1000/bench.sock serve > "$HOME/bench/server.log" 2>&1 < /dev/null &'
 
 jcode cloud ephemeral attach "$ID" \
   --remote-binary /home/ec2-user/bench/jcode \

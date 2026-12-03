@@ -35,7 +35,7 @@ def verify(archive, version):
         executable = Path(directory) / MEMBER
         executable.write_bytes(binary)
         executable.chmod(0o755)
-        args = [str(executable), "--no-update", "--no-selfdev"]
+        args = [str(executable), "--no-update"]
         result = subprocess.run(args + ["--version"], check=True, text=True,
                                 capture_output=True, timeout=60)
         print(result.stdout, end="")

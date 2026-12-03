@@ -56,7 +56,7 @@ scratch directory Unix socket, not the shared daemon socket:
 
 ```bash
 JCODE_OPENAI_SERVICE_TIER=off ./target/selfdev/jcode \
-  --no-update --no-selfdev --provider openai --model gpt-6.1-sol \
+  --no-update --provider openai --model gpt-6.1-sol \
   --socket "$ACCEPTANCE_SOCKET" serve
 ```
 

@@ -33,7 +33,7 @@ if "exec" not in words:
 argv = words[words.index("exec") + 1:]
 with (root / "transport.jsonl").open("a") as output:
     output.write(json.dumps(argv) + "\n")
-if argv[:4] != ["jcode", "--no-update", "--no-selfdev", "cloud"]:
+if argv[:4] != ["jcode", "--no-update", "cloud"]:
     raise SystemExit("unexpected remote command prefix")
 command = argv[4]
 if "--session" not in argv or argv[argv.index("--session") + 1] != "session_fixture":
@@ -129,7 +129,7 @@ def exercise(binary, root):
 
     def run(*args, expected=0):
         result = subprocess.run(
-            [str(binary), "--no-update", "--no-selfdev", "cloud", *args],
+            [str(binary), "--no-update", "cloud", *args],
             cwd=root, env=env, capture_output=True, text=True, timeout=20,
         )
         check(result.returncode == expected,
@@ -139,7 +139,7 @@ def exercise(binary, root):
 
     def rejects(*args, contains=None):
         result = subprocess.run(
-            [str(binary), "--no-update", "--no-selfdev", "cloud", *args],
+            [str(binary), "--no-update", "cloud", *args],
             cwd=root, env=env, capture_output=True, text=True, timeout=20,
         )
         check(result.returncode != 0, f"unexpected success: {args!r}")

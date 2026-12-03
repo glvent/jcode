@@ -40,7 +40,7 @@ TRANSPORT
 chmod +x "$W/transport"
 cd "$REPO"
 run_replace() {
-  "$JCODE_BIN" --no-update --no-selfdev cloud replace --host cloud-replace-test \
+  "$JCODE_BIN" --no-update cloud replace --host cloud-replace-test \
     --remote-binary /tmp/jcode-replace-test --transport "$W/transport" "$@"
 }
 # Explicit confirmation is required before touching the destination.

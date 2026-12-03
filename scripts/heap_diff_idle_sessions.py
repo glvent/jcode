@@ -52,7 +52,7 @@ def main() -> int:
         "MALLOC_CONF": f"prof_active:true,lg_prof_sample:15,prof_prefix:{prefix}",
     })
     sock = str(run / "t.sock")
-    server = subprocess.Popen([binary, "--no-update", "--no-selfdev", "serve", "--socket", sock],
+    server = subprocess.Popen([binary, "--no-update", "serve", "--socket", sock],
                               cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                               stderr=open(Path(root) / "server.log", "w"), preexec_fn=os.setsid)
     gdb = ["gdb", "-p", str(server.pid), "-batch", "-ex"]

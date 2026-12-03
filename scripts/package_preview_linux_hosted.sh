@@ -16,9 +16,9 @@ docker run --rm --read-only --network none --cap-drop ALL \
   --mount "type=bind,src=$binary,dst=/input/jcode,readonly" \
   --entrypoint /bin/bash "$image" -c '
     set -euo pipefail
-    /input/jcode --no-update --no-selfdev --version
+    /input/jcode --no-update --version
     for command in receive credentials router-credentials cancel-return; do
-      /input/jcode --no-update --no-selfdev cloud "$command" --help >/dev/null
+      /input/jcode --no-update cloud "$command" --help >/dev/null
     done
   '
 mkdir -p dist

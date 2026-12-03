@@ -11,7 +11,7 @@ parts that scale independently:
 
 ```mermaid
 flowchart LR
-  C[Local client: TUI, desktop, mobile] -->|session protocol| R[Agent runtime]
+  C[Local client: CLI, desktop, mobile] -->|session protocol| R[Agent runtime]
   R -->|model API| M[Model providers]
   R -->|exec protocol| E[Execution environment]
   E -->|source sync + build request| J[Hosted justrust fleet]
