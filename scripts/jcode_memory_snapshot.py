@@ -115,7 +115,8 @@ def classify_process(argv: list[str], cmd: str, main_socket: str) -> tuple[str |
     if not argv0.startswith("jcode"):
         return None, False
 
-    if "jcode serve" in cmd:
+    subcommand = first_non_option(argv)
+    if subcommand == "serve":
         socket_path = parse_socket_path(cmd) or main_socket
         if socket_path == main_socket:
             return "server", True
@@ -124,20 +125,9 @@ def classify_process(argv: list[str], cmd: str, main_socket: str) -> tuple[str |
     socket_path = parse_socket_path(cmd) or main_socket
     is_main = socket_path == main_socket
 
-    if "cargo build" in cmd or "rustc --crate-name jcode" in cmd or "handle_resume_session" in cmd:
-        return None, False
-
-    subcommand = first_non_option(argv)
-    if subcommand in {"auth", "login", "logout", "serve", "self-dev"} and "--resume session_" not in cmd:
-        if subcommand == "self-dev" and "--resume session_" in cmd:
-            pass
-        else:
-            return None, False
-
-    if "--resume session_" in cmd or " --fresh-spawn " in cmd:
+    if subcommand in {"run", "repl", "acp", "api-bridge"}:
         return ("client_session" if is_main else "client_aux"), is_main
-
-    return ("client_interactive" if is_main else "client_aux"), is_main
+    return None, False
 
 
 def parse_smaps_rollup(pid: int) -> dict[str, float] | None:

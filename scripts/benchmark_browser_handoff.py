@@ -299,7 +299,7 @@ def start_server(binary, socket, env, log):
         last_probe = 'No readiness probe completed'
         while time.monotonic() < deadline and process.poll() is None:
             try:
-                probe = subprocess.run([binary, '--no-update', '--no-selfdev',
+                probe = subprocess.run([binary, '--no-update',
                                         'debug', '--socket', str(socket), 'server:info'], env=env, capture_output=True, timeout=2)
                 last_probe = (probe.stderr or probe.stdout).decode(errors='replace')[-2000:]
                 if probe.returncode == 0:

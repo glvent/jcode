@@ -58,7 +58,7 @@ def child(command, env, logfile, timeout):
 def write_report(path, results, binary, version):
     report = {"binary": binary, "version": version, "results": results,
               "limitations": ["No hosted VM provisioning/suspend/resume or production OAuth service is exercised.",
-                              "The provider is deterministic; SSH, TUI, daemons and transfer code are real."]}
+                              "The agent uses a deterministic provider and exercises real daemons and transfer code."]}
     (path / "report.json").write_text(json.dumps(report, indent=2) + "\n")
     suite = ET.Element("testsuite", name="cloud-acceptance", tests=str(len(results)),
                        failures=str(sum(r["status"] != "passed" for r in results)))
