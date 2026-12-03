@@ -26,6 +26,8 @@ fn inference_profile_discovery_reads_all_sdk_pages() {
                     Err(err) => panic!("accept: {err}"),
                 }
             };
+            // Accepted sockets can inherit the listener's nonblocking mode on BSD.
+            stream.set_nonblocking(false).unwrap();
             stream
                 .set_read_timeout(Some(std::time::Duration::from_secs(2)))
                 .unwrap();
