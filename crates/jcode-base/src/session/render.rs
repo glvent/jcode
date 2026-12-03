@@ -25,6 +25,56 @@ use std::collections::HashMap;
 /// entire compacted prefix with a marker.
 pub const DEFAULT_VISIBLE_COMPACTED_HISTORY_MESSAGES: usize = 64;
 
+/// Invisible separator placed just inside both ends of an emphasis run so the
+/// flanking `*` are always adjacent to non-whitespace (see
+/// [`reasoning_line_markup`]).
+pub(crate) const REASONING_SENTINEL: &str = "\u{2063}";
+
+const REASONING_ESCAPES: &str = "\\*_`[]<>&~|$";
+
+/// Escape the characters that would otherwise be interpreted as inline markdown
+/// inside a reasoning line, so the body renders literally inside the dim/italic
+/// emphasis run.
+fn escape_reasoning_inline_markdown(line: &str) -> String {
+    let mut out = String::with_capacity(line.len() + 8);
+    for ch in line.chars() {
+        if REASONING_ESCAPES.contains(ch) {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+/// Wrap a completed reasoning line as dim+italic markdown.
+///
+/// Empty lines become a bare newline (no empty emphasis run). The result always
+/// ends in a CommonMark hard break (`"  \n"`).
+///
+/// The trailing two spaces are a CommonMark *hard break*: without them,
+/// consecutive reasoning lines (each terminated by a single `\n`) collapse into
+/// one paragraph where the line breaks render as spaces, so multi-line thinking
+/// shows up as a single run-on line. The hard break keeps each reasoning line on
+/// its own visual row, matching the model's line structure.
+///
+/// The sentinel must wrap both ends because CommonMark's emphasis flanking rules
+/// require the opening `*` to not be followed by whitespace and the closing `*`
+/// to not be preceded by whitespace. A reasoning line that starts or ends with
+/// whitespace (or is whitespace-only) would otherwise leave the asterisks as
+/// literal text and break the dim/italic styling. The zero-width sentinels
+/// guarantee both asterisks are flanked by non-whitespace regardless of the body.
+fn reasoning_line_markup(line: &str) -> String {
+    if line.is_empty() {
+        "\n".to_string()
+    } else {
+        format!(
+            "*{0}{1}{0}*  \n",
+            REASONING_SENTINEL,
+            escape_reasoning_inline_markdown(line)
+        )
+    }
+}
+
 /// Format persisted reasoning/thinking text into the dim+italic markdown used
 /// by the live streaming path. Each line is wrapped via the shared `reasoning_line_markup` so resumed
 /// sessions render reasoning identically to how it streamed, terminated by a
@@ -51,7 +101,7 @@ fn format_reasoning_markup(text: &str) -> String {
     }
     let mut out = String::new();
     for line in text.split('\n') {
-        out.push_str(&jcode_render_core::reasoning_line_markup(line));
+        out.push_str(&reasoning_line_markup(line));
     }
     // Blank line terminates the reasoning block.
     out.push('\n');

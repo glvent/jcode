@@ -16,7 +16,6 @@ use super::debug_server_state::maybe_handle_server_state_command;
 use super::debug_session_admin::maybe_handle_session_admin_command;
 use super::debug_swarm_read::maybe_handle_swarm_read_command;
 use super::debug_swarm_write::{DebugSwarmWriteContext, maybe_handle_swarm_write_command};
-use super::debug_testers::execute_tester_command;
 use super::{
     FileTouchService, ServerIdentity, SharedContext, SwarmEvent, SwarmMember, VersionedPlan,
     debug_control_allowed, fanout_session_event,
@@ -540,10 +539,6 @@ pub(super) async fn handle_debug_client(
                                 }
                             }
                         }
-                    }
-                    "tester" => {
-                        // Handle tester commands
-                        execute_tester_command(cmd).await
                     }
                     _ => {
                         // Server commands (default)

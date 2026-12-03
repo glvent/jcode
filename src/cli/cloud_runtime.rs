@@ -50,7 +50,7 @@ fn reload_command(wait_secs: u64, force: bool) -> String {
 export XDG_RUNTIME_DIR=/run/user/$(id -u)
 say() {{ echo "[cloud reload] $*" >&2; }}
 streaming() {{
-  activity=$(/opt/jcode-cloud/jcode --no-update --no-selfdev menubar --json 2>/dev/null) || return 1
+  activity=$(/opt/jcode-cloud/jcode --no-update menubar --json 2>/dev/null) || return 1
   printf '%s' "$activity" | python3 -c 'import json,sys; n=json.load(sys.stdin).get("streaming"); sys.exit(1) if type(n) is not int or n < 0 else print(n)' 2>/dev/null
 }}
 deadline=$(( $(date +%s) + {wait_secs} ))
@@ -85,7 +85,7 @@ if [ "$live_capable" = 1 ]; then
   if [ "$live_ok" = 1 ]; then
     target=$(readlink -f /opt/jcode-cloud/jcode)
     say "live reloading daemon (sessions stay attached)"
-    JCODE_SOCKET="$XDG_RUNTIME_DIR/jcode.sock" /opt/jcode-cloud/jcode --no-update --no-selfdev server reload --force --json >/dev/null 2>&1 || live_ok=0
+    JCODE_SOCKET="$XDG_RUNTIME_DIR/jcode.sock" /opt/jcode-cloud/jcode --no-update server reload --force --json >/dev/null 2>&1 || live_ok=0
     if [ "$live_ok" = 1 ] && [ "$(readlink /proc/$daemon/exe 2>/dev/null)" = "$target" ] && [ -S "$XDG_RUNTIME_DIR/jcode.sock" ]; then
       [ "$pending" = 1 ] && say "activated new runtime"
       say "daemon ready: $(/opt/jcode-cloud/jcode --version 2>/dev/null)"

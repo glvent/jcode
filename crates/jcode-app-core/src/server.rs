@@ -40,7 +40,6 @@ mod debug_server_state;
 mod debug_session_admin;
 mod debug_swarm_read;
 mod debug_swarm_write;
-mod debug_testers;
 mod durable_state;
 mod group_transfer;
 mod headless;

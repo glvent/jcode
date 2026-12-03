@@ -617,7 +617,6 @@ pub(super) async fn handle_set_session_saved(
         });
         return;
     }
-    crate::session_list_cache::invalidate();
     let label = label
         .as_deref()
         .map(str::trim)
@@ -720,8 +719,6 @@ pub(super) async fn handle_rename_session(
             }
         }
     };
-
-    crate::session_list_cache::invalidate();
     let event = ServerEvent::SessionRenamed {
         session_id: renamed_session_id.clone(),
         title: normalized_title,

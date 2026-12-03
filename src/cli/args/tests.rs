@@ -2,24 +2,6 @@ use super::*;
 use crate::cli::provider_init::ProviderChoice;
 
 #[test]
-fn jarvis_is_explicitly_opt_in_and_supports_resume() {
-    assert!(!Args::try_parse_from(["jcode"]).unwrap().jarvis);
-    let args = Args::try_parse_from(["jcode", "--jarvis", "--resume", "voice-session"]).unwrap();
-    assert!(args.jarvis);
-    assert_eq!(args.resume.as_deref(), Some("voice-session"));
-}
-
-#[test]
-fn continuous_jarvis_and_screen_feed_are_separate_opt_ins() {
-    let ordinary = Args::try_parse_from(["jcode"]).unwrap();
-    assert!(!ordinary.jarvis_always_on && !ordinary.jarvis_screen);
-    let voice = Args::try_parse_from(["jcode", "--jarvis-always-on"]).unwrap();
-    assert!(voice.jarvis_always_on && !voice.jarvis_screen);
-    let both = Args::try_parse_from(["jcode", "--jarvis-always-on", "--jarvis-screen"]).unwrap();
-    assert!(both.jarvis_always_on && both.jarvis_screen);
-}
-
-#[test]
 fn cloud_move_selection_defaults_to_swarm_and_independent_sessions_are_explicit() {
     let args = Args::try_parse_from(["jcode", "cloud", "move"]).unwrap();
     assert!(
@@ -162,38 +144,6 @@ fn credential_import_cli_requires_stdin_and_preserves_explicit_provider() {
     }
 }
 
-#[test]
-fn native_ssh_attach_arguments_parse_and_do_not_steal_local_socket() {
-    let args = Args::try_parse_from([
-        "jcode",
-        "--ssh",
-        "dev",
-        "--ssh-binary",
-        "/opt/jcode",
-        "--ssh-server-socket",
-        "/run/native/jcode.sock",
-        "--remote-working-dir",
-        "/srv/project",
-        "self-dev",
-    ])
-    .unwrap();
-    assert_eq!(args.ssh.as_deref(), Some("dev"));
-    assert_eq!(args.ssh_binary.as_deref(), Some("/opt/jcode"));
-    assert_eq!(
-        args.ssh_server_socket.as_deref(),
-        Some("/run/native/jcode.sock")
-    );
-    assert_eq!(args.remote_working_dir.as_deref(), Some("/srv/project"));
-    assert!(args.socket.is_none());
-    for argv in [
-        vec!["jcode", "--ssh", "dev", "--socket", "/local.sock"],
-        vec!["jcode", "--ssh-binary", "/opt/jcode"],
-        vec!["jcode", "--ssh-server-socket", "/remote.sock"],
-    ] {
-        assert!(Args::try_parse_from(argv).is_err());
-    }
-}
-
 #[cfg(unix)]
 #[test]
 fn native_server_stdio_preserves_socket_override() {
@@ -322,23 +272,6 @@ fn serve_server_name_option_parses() {
         }
         other => panic!("unexpected command: {:?}", other),
     }
-}
-
-#[test]
-fn remote_working_dir_option_parses() {
-    let args = Args::try_parse_from([
-        "jcode",
-        "--socket",
-        "/tmp/jcode.sock",
-        "--remote-working-dir",
-        "/home/agent/project",
-    ])
-    .unwrap();
-
-    assert_eq!(
-        args.remote_working_dir.as_deref(),
-        Some("/home/agent/project")
-    );
 }
 
 #[test]
@@ -1088,65 +1021,6 @@ fn provider_add_subcommand_parses_agent_friendly_flags() {
         }
         other => panic!("unexpected command: {:?}", other),
     }
-}
-
-#[test]
-fn restart_save_subcommand_parses() {
-    let args = Args::try_parse_from(["jcode", "restart", "save"]).unwrap();
-    match args.command {
-        Some(Command::Restart {
-            action: RestartCommand::Save {
-                auto_restore: false,
-            },
-        }) => {}
-        other => panic!("unexpected command: {:?}", other),
-    }
-}
-
-#[test]
-fn restart_save_auto_restore_flag_parses() {
-    let args = Args::try_parse_from(["jcode", "restart", "save", "--auto-restore"]).unwrap();
-    match args.command {
-        Some(Command::Restart {
-            action: RestartCommand::Save { auto_restore: true },
-        }) => {}
-        other => panic!("unexpected command: {:?}", other),
-    }
-}
-
-/// Contract test for the onboarding agent-repair brief (see
-/// `jcode-tui::tui::app::onboarding_repair::build_repair_brief`). The brief
-/// tells a coding agent to run these exact commands to diagnose and fix a
-/// failed login. If any flag here stops parsing, the brief would hand the agent
-/// a broken command, so this guards the agent-facing CLI contract.
-#[test]
-fn onboarding_repair_brief_commands_are_valid_cli() {
-    // Diagnose.
-    Args::try_parse_from(["jcode", "auth-test", "--provider", "openai", "--json"])
-        .expect("auth-test --provider --json must parse");
-    Args::try_parse_from(["jcode", "auth-test", "--all-configured", "--json"])
-        .expect("auth-test --all-configured --json must parse");
-    Args::try_parse_from(["jcode", "auth", "doctor"]).expect("auth doctor must parse");
-
-    // Fix: OAuth and API-key logins.
-    Args::try_parse_from(["jcode", "login", "--provider", "openai"])
-        .expect("login --provider must parse");
-    Args::try_parse_from(["jcode", "login", "--provider", "openai", "--api-key", "k"])
-        .expect("login --provider --api-key must parse");
-
-    // Fix: custom OpenAI-compatible endpoint via provider add + key on stdin.
-    Args::try_parse_from([
-        "jcode",
-        "provider",
-        "add",
-        "my-endpoint",
-        "--base-url",
-        "https://api.example.com/v1",
-        "--model",
-        "some-model",
-        "--api-key-stdin",
-    ])
-    .expect("provider add --base-url --model --api-key-stdin must parse");
 }
 
 /// The bridge has two sockets and the global `--socket` already owns one of

@@ -248,7 +248,7 @@ fn version_probe(host: &str, binary: &str) -> (&'static str, Option<String>) {
         "-o", "UpdateHostKeys=no", "-o", "PermitLocalCommand=no",
         "-o", "ClearAllForwardings=yes", "--",
     ]).arg(host).arg(format!(
-        "PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:$PATH\"; export PATH; exec {} --no-update --no-selfdev --version",
+        "PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:$PATH\"; export PATH; exec {} --no-update --version",
         super::shell_quote(binary)
     )).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
     let Ok(mut child) = command.spawn() else {

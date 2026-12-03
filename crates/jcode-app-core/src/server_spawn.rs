@@ -1,19 +1,4 @@
-//! Shared-server lifecycle hooks usable from lower layers.
-//!
-//! The actual "spawn a shared jcode server" logic lives in the CLI command
-//! layer (`cli::dispatch::spawn_server`) because it depends on CLI types like
-//! `ProviderChoice` and on argument-driven bootstrap. Lower layers such as the
-//! TUI reconnect loop still need to (a) check whether a shared server is
-//! reachable and (b) request a replacement server when a reload stalls.
-//!
-//! To avoid a `tui -> cli` dependency, the CLI registers a default spawner here
-//! at startup (mirroring the `register_permission_notifier` /
-//! `register_api_key_fallback_resolver` inversion pattern). Consumers call
-//! [`is_running`] and [`spawn_default_server`] without knowing about `cli`.
-//!
-//! The same inversion carries the *owned* (ephemeral, process-scoped) spawner
-//! used by headless one-shot `jcode run`: see
-//! [`register_on_demand_server_spawner`] and [`ensure_on_demand_server`].
+//! Daemon startup hooks for the cloud commands and on-demand swarm tools.
 
 use anyhow::Result;
 use std::future::Future;

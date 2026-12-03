@@ -40,32 +40,6 @@ fn optional_configuration_env_rejects_invalid_unicode() {
 }
 
 #[test]
-fn only_file_controlled_debug_clients_need_parent_lifetime_binding() {
-    let _lock = crate::storage::lock_test_env();
-    let previous = std::env::var_os("JCODE_DEBUG_CMD_PATH");
-    crate::env::remove_var("JCODE_DEBUG_CMD_PATH");
-    assert!(!is_file_controlled_debug_client());
-
-    crate::env::set_var("JCODE_DEBUG_CMD_PATH", "/tmp/jcode-test-debug-command");
-    assert!(is_file_controlled_debug_client());
-
-    if let Some(previous) = previous {
-        crate::env::set_var("JCODE_DEBUG_CMD_PATH", previous);
-    } else {
-        crate::env::remove_var("JCODE_DEBUG_CMD_PATH");
-    }
-}
-
-#[cfg(target_os = "linux")]
-#[test]
-fn init_and_systemd_are_recognized_as_orphan_adopters() {
-    assert!(is_orphan_adopter_name("init\n"));
-    assert!(is_orphan_adopter_name("systemd\n"));
-    assert!(!is_orphan_adopter_name("bash\n"));
-    assert!(!is_orphan_adopter_name("jcode\n"));
-}
-
-#[test]
 fn auth_doctor_provider_focus_uses_global_provider_when_positional_is_absent() {
     assert_eq!(
         auth_doctor_provider_arg(None, &ProviderChoice::Cerebras),
@@ -79,60 +53,12 @@ fn auth_doctor_provider_focus_uses_global_provider_when_positional_is_absent() {
 }
 
 #[test]
-fn client_initial_model_spec_formats_provider_and_model_for_running_server() {
-    assert_eq!(
-        client_initial_model_spec(
-            &ProviderChoice::Openrouter,
-            Some("thinkingmachines/inkling-2-mini"),
-            None,
-        ),
-        Some("openrouter:thinkingmachines/inkling-2-mini".to_string())
-    );
-    assert_eq!(
-        client_initial_model_spec(&ProviderChoice::Auto, Some("gpt-5.4"), None),
-        Some("gpt-5.4".to_string())
-    );
-    assert_eq!(
-        client_initial_model_spec(
-            &ProviderChoice::Openrouter,
-            Some("openrouter:thinkingmachines/inkling-2-mini"),
-            None,
-        ),
-        Some("openrouter:thinkingmachines/inkling-2-mini".to_string())
-    );
-    assert_eq!(
-        client_initial_model_spec(&ProviderChoice::Auto, Some("my-model"), Some("my-profile")),
-        Some("my-profile:my-model".to_string())
-    );
-    assert_eq!(
-        client_initial_model_spec(&ProviderChoice::Openrouter, None, None),
-        None
-    );
-}
-
-#[test]
 fn auth_doctor_positional_provider_wins_over_global_provider() {
     assert_eq!(
         auth_doctor_provider_arg(Some("openai"), &ProviderChoice::Cerebras),
         Some("openai"),
         "`jcode --provider cerebras auth doctor openai` should diagnose the explicit positional provider"
     );
-}
-
-#[test]
-fn interactive_startup_skips_bootstrap_credential_detection() {
-    assert!(!should_detect_cli_bootstrap_credentials(
-        &ProviderChoice::Auto,
-        false
-    ));
-    assert!(!should_detect_cli_bootstrap_credentials(
-        &ProviderChoice::Openai,
-        true
-    ));
-    assert!(should_detect_cli_bootstrap_credentials(
-        &ProviderChoice::Auto,
-        true
-    ));
 }
 
 struct ReloadTestEnv {
@@ -271,35 +197,6 @@ fn resolve_resume_id_imports_raw_codex_session_ids() {
     crate::env::remove_var("JCODE_HOME");
 }
 
-#[test]
-fn resume_failure_defers_to_server_during_reload_handoff() {
-    // Issue #328: when `--resume <id>` cannot be resolved locally but a reload/
-    // update/restart handoff is in progress (JCODE_RESUMING set), we must defer
-    // to the server instead of exiting with "No session found matching ...".
-    let with_resuming = |key: &str| {
-        if key == "JCODE_RESUMING" {
-            Some(std::ffi::OsString::from("1"))
-        } else {
-            None
-        }
-    };
-    assert_eq!(
-        resume_resolution_failure_action("ses_1780655839703_174710856", with_resuming),
-        ResumeResolutionFailureAction::DeferToServer,
-    );
-}
-
-#[test]
-fn resume_failure_exits_when_no_handoff_in_progress() {
-    // Without a reload handoff, an unresolved id is a genuine user error and
-    // should still surface the actionable "use --resume to list" message + exit.
-    let no_env = |_key: &str| Option::<std::ffi::OsString>::None;
-    assert_eq!(
-        resume_resolution_failure_action("totally-bogus-id", no_env),
-        ResumeResolutionFailureAction::Exit,
-    );
-}
-
 #[tokio::test]
 async fn wait_for_existing_reload_server_uses_reloading_server_instead_of_spawning() {
     let _guard = crate::storage::lock_test_env();
@@ -349,34 +246,6 @@ async fn wait_for_existing_reload_server_returns_false_for_failed_reload() {
     );
 
     assert!(!wait_for_existing_reload_server("test").await);
-}
-
-#[tokio::test]
-async fn wait_for_resuming_server_detects_delayed_listener_without_marker() {
-    let _guard = crate::storage::lock_test_env();
-    let env = ReloadTestEnv::new();
-
-    let bind_path = env.socket_path.clone();
-    let (release_tx, release_rx) = tokio::sync::oneshot::channel();
-    let bind_task = tokio::spawn(async move {
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-        let listener = Listener::bind(&bind_path).expect("bind delayed listener");
-        let _listener = listener;
-        let _ = release_rx.await;
-    });
-
-    let result = tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        wait_for_resuming_server("test", std::time::Duration::from_secs(1)),
-    )
-    .await
-    .expect("resume wait should not hang");
-    let _ = release_tx.send(());
-    bind_task.await.expect("bind task");
-    assert!(
-        result,
-        "resume wait should detect a delayed server without requiring a reload marker"
-    );
 }
 
 #[tokio::test]

@@ -31,7 +31,6 @@ pub(super) fn map_ambient_subcommand(subcmd: AmbientCommand) -> commands::Ambien
         AmbientCommand::Log => commands::AmbientSubcommand::Log,
         AmbientCommand::Trigger => commands::AmbientSubcommand::Trigger,
         AmbientCommand::Stop => commands::AmbientSubcommand::Stop,
-        AmbientCommand::RunVisible => commands::AmbientSubcommand::RunVisible,
     }
 }
 
@@ -158,14 +157,5 @@ pub(super) fn map_cloud_sessions_subcommand(
             region: jade.region,
             helper: jade.helper,
         },
-    }
-}
-
-pub(super) fn map_transcript_mode(mode: TranscriptModeArg) -> crate::protocol::TranscriptMode {
-    match mode {
-        TranscriptModeArg::Insert => crate::protocol::TranscriptMode::Insert,
-        TranscriptModeArg::Append => crate::protocol::TranscriptMode::Append,
-        TranscriptModeArg::Replace => crate::protocol::TranscriptMode::Replace,
-        TranscriptModeArg::Send => crate::protocol::TranscriptMode::Send,
     }
 }

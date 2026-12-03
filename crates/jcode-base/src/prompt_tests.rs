@@ -526,21 +526,21 @@ fn test_non_selfdev_prompt_leaves_selfdev_guidance_to_the_tool_schema() {
 fn test_selfdev_prompt_uses_full_selfdev_instructions() {
     let prompt = build_system_prompt_with_selfdev(None, &[], true);
     assert!(prompt.contains("You are working on the jcode codebase itself."));
-    assert!(prompt.contains("launched from the TUI/root jcode context"));
-    assert!(prompt.contains("selfdev build target=tui"));
+    assert!(prompt.contains("checkout contains the Jcode CLI and backend"));
+    assert!(prompt.contains("selfdev build target=cli"));
     assert!(!prompt.contains("Self-Development Access"));
 }
 
 #[test]
-fn test_split_selfdev_prompt_defaults_to_tui_focus_for_repo_root() {
+fn test_split_selfdev_prompt_defaults_to_cli_focus_for_repo_root() {
     let repo_dir = std::path::Path::new("/tmp/jcode");
     let (split, _info) = build_system_prompt_split(None, &[], true, None, Some(repo_dir));
     assert!(
         split
             .static_part
-            .contains("launched from the TUI/root jcode context")
+            .contains("checkout contains the Jcode CLI and backend")
     );
-    assert!(split.static_part.contains("selfdev build target=tui"));
+    assert!(split.static_part.contains("selfdev build target=cli"));
 }
 
 #[test]
@@ -683,7 +683,7 @@ fn desktop_prompt_auto_detects_and_overrides_cli_in_full_and_split_modes() {
                 assert!(prompt.contains("# Jcode Desktop Self-Development Mode"));
                 assert!(prompt.contains(DESKTOP_SELFDEV_MODE_PROMPT));
                 assert!(!prompt.contains("# Self-Development Mode"));
-                assert!(!prompt.contains("selfdev build target=tui"));
+                assert!(!prompt.contains("selfdev build target=cli"));
                 assert!(!prompt.contains("You are working on the jcode codebase itself."));
             }
             assert!(

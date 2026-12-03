@@ -28,7 +28,6 @@ mod setup;
 mod status;
 #[cfg(test)]
 mod tests;
-mod ui_diff;
 
 pub use launch::{enter_selfdev_session, schedule_selfdev_prompt_delivery};
 pub use reload::{ReloadRecoveryDirective, persisted_background_tasks_note};
@@ -51,7 +50,7 @@ struct SelfDevInput {
     reason: Option<String>,
     #[serde(default)]
     release_notes: Option<String>,
-    /// Build target for selfdev build: auto, tui, or all.
+    /// Build target for selfdev build: auto, cli, or all.
     #[serde(default)]
     target: Option<String>,
     /// Whether to notify the requesting agent when the queued background build completes.
@@ -66,54 +65,6 @@ struct SelfDevInput {
     /// Background task id for actions like cancel-build.
     #[serde(default)]
     task_id: Option<String>,
-    /// Terminal cell size for action=screenshot/before-after (default "110x34").
-    #[serde(default)]
-    size: Option<String>,
-    /// Short name/slug for action=screenshot output file.
-    #[serde(default)]
-    label: Option<String>,
-    /// Optional 0-based start:end row crop for action=screenshot.
-    #[serde(default)]
-    crop_rows: Option<String>,
-    /// Path to before cells JSON or PNG for action=before-after.
-    #[serde(default)]
-    before: Option<String>,
-    /// Optional path to after cells JSON or PNG for action=before-after (defaults to live capture).
-    #[serde(default)]
-    after: Option<String>,
-    /// Optional 0-based start:end row crop for before cells in action=before-after.
-    #[serde(default)]
-    before_crop_rows: Option<String>,
-    /// Optional 0-based start:end row crop for after cells in action=before-after.
-    #[serde(default)]
-    after_crop_rows: Option<String>,
-    /// Badge label for before panel in action=before-after.
-    #[serde(default)]
-    before_label: Option<String>,
-    /// Badge label for after panel in action=before-after.
-    #[serde(default)]
-    after_label: Option<String>,
-    /// Title above both panels in action=before-after.
-    #[serde(default)]
-    title: Option<String>,
-    /// Output PNG path for action=screenshot or action=before-after.
-    #[serde(default)]
-    output: Option<String>,
-    /// Draw automatic red/green diff highlight boxes (default true; set false for layout/size changes).
-    #[serde(default)]
-    highlight_diff: Option<bool>,
-    /// Auto-crop around changed pixels in action=before-after.
-    #[serde(default)]
-    auto_crop: Option<bool>,
-    /// Redact emails, home paths, and API tokens in cell captures (default true).
-    #[serde(default)]
-    sanitize: Option<bool>,
-    /// Replace live session transcript with a synthetic demo transcript during capture (default true).
-    #[serde(default)]
-    synthetic: Option<bool>,
-    /// Save before-after PNG to `changelog/discord/selfdev-<slug>.png` so the next Discord prerelease auto-attaches it.
-    #[serde(default)]
-    attach_to_discord: Option<bool>,
 }
 
 /// Context saved before reload, restored after restart
@@ -582,8 +533,6 @@ impl SelfDevTool {
                 "cancel-build",
                 "reload-bridge",
                 "status",
-                "screenshot",
-                "before-after",
             ];
             if is_maintainer {
                 actions.push("logs");
@@ -595,7 +544,7 @@ impl SelfDevTool {
                 json!({
                     "type": "string",
                     "enum": actions,
-                    "description": "Action. `build-reload` builds and live-reloads onto the new binary in one call. `reload-bridge` restarts the harness API bridge (Desktop/SDK socket) as a daemon task; never restart it by hand from bash. `screenshot` captures the live TUI (default 64x34 synthetic) as cells JSON + HiDPI PNG; `before-after` composes a side-by-side diff PNG."
+                    "description": "Action. `build-reload` builds and live-reloads onto the new binary in one call. `reload-bridge` restarts the harness API bridge (Desktop/SDK socket) as a daemon task; never restart it by hand from bash."
                 }),
             );
             props.insert("context".into(), json!({ "type": "string", "description": "Optional context restored after reload." }));
@@ -613,48 +562,12 @@ impl SelfDevTool {
                 "target".into(),
                 json!({
                     "type": "string",
-                    "enum": ["auto", "tui", "all"],
+                    "enum": ["auto", "cli", "all"],
                     "description": "Build target for build/build-reload (default auto)."
                 }),
             );
             props.insert("request_id".into(), json!({ "type": "string" }));
             props.insert("task_id".into(), json!({ "type": "string" }));
-            props.insert("size".into(), json!({ "type": "string", "description": "Terminal WxH cells for screenshot/before-after (default 110x34)." }));
-            props.insert(
-                "label".into(),
-                json!({ "type": "string", "description": "Slug for screenshot output filename." }),
-            );
-            props.insert("crop_rows".into(), json!({ "type": "string", "description": "0-based start:end row crop for screenshot." }));
-            props.insert("before".into(), json!({ "type": "string", "description": "Before cells JSON or PNG path for action=before-after." }));
-            props.insert("after".into(), json!({ "type": "string", "description": "After cells JSON or PNG path for action=before-after; omit to capture live TUI now." }));
-            props.insert("before_crop_rows".into(), json!({ "type": "string", "description": "0-based start:end row crop for before panel." }));
-            props.insert("after_crop_rows".into(), json!({ "type": "string", "description": "0-based start:end row crop for after panel." }));
-            props.insert(
-                "before_label".into(),
-                json!({ "type": "string", "description": "Before badge text." }),
-            );
-            props.insert(
-                "after_label".into(),
-                json!({ "type": "string", "description": "After badge text." }),
-            );
-            props.insert(
-                "title".into(),
-                json!({ "type": "string", "description": "Header title for action=before-after." }),
-            );
-            props.insert("output".into(), json!({ "type": "string", "description": "Output PNG path for screenshot/before-after." }));
-            props.insert("highlight_diff".into(), json!({ "type": "boolean", "description": "Draw red/green diff highlight boxes (default true; false for whole-widget size/layout changes)." }));
-            props.insert("auto_crop".into(), json!({ "type": "boolean", "description": "Auto-crop both panels around the diff bounding box." }));
-            props.insert("sanitize".into(), json!({ "type": "boolean", "description": "Redact emails, home paths, and API tokens in cell captures (default true)." }));
-            props.insert("synthetic".into(), json!({ "type": "boolean", "description": "Synthesize a clean demo transcript instead of capturing real session history (default true)." }));
-            if is_maintainer {
-                props.insert(
-                    "attach_to_discord".into(),
-                    json!({
-                        "type": "boolean",
-                        "description": "Save PNG to changelog/discord/selfdev-<slug>.png so the next self-dev Discord update auto-attaches it after commit & push."
-                    }),
-                );
-            }
             json!({
                 "type": "object",
                 "properties": props,
@@ -798,60 +711,9 @@ impl Tool for SelfDevTool {
                     }
                 }
             }
-            "screenshot" => {
-                if is_selfdev {
-                    ui_diff::do_screenshot(
-                        ui_diff::ScreenshotArgs {
-                            size: params.size,
-                            label: params.label,
-                            crop_rows: params.crop_rows,
-                            output: params.output,
-                            sanitize: params.sanitize,
-                            synthetic: params.synthetic,
-                        },
-                        SelfDevTool::resolve_repo_dir(ctx.working_dir.as_deref()),
-                        &ctx,
-                    )
-                    .await
-                } else {
-                    Ok(ToolOutput::new(SelfDevTool::selfdev_only_action_message(
-                        "screenshot",
-                    )))
-                }
-            }
-            "before-after" | "before_after" => {
-                if is_selfdev {
-                    ui_diff::do_before_after(
-                        ui_diff::BeforeAfterArgs {
-                            before: params.before,
-                            after: params.after,
-                            size: params.size,
-                            label: params.label,
-                            before_crop_rows: params.before_crop_rows,
-                            after_crop_rows: params.after_crop_rows,
-                            before_label: params.before_label,
-                            after_label: params.after_label,
-                            title: params.title,
-                            output: params.output,
-                            highlight_diff: params.highlight_diff,
-                            auto_crop: params.auto_crop,
-                            sanitize: params.sanitize,
-                            synthetic: params.synthetic,
-                            attach_to_discord: params.attach_to_discord,
-                        },
-                        SelfDevTool::resolve_repo_dir(ctx.working_dir.as_deref()),
-                        &ctx,
-                    )
-                    .await
-                } else {
-                    Ok(ToolOutput::new(SelfDevTool::selfdev_only_action_message(
-                        "before-after",
-                    )))
-                }
-            }
             _ => Ok(ToolOutput::new(format!(
                 "Unknown action: {}. In a self-dev session use 'build-reload', 'build', 'reload', \
-                 'cancel-build', 'reload-bridge', 'status', 'screenshot', 'before-after', or 'logs'. \
+                 'cancel-build', 'reload-bridge', 'status', or 'logs'. \
                  Outside self-dev mode use 'enter', 'setup', 'reload', 'status', or 'find-config'.",
                 action
             ))),

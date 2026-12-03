@@ -78,7 +78,7 @@ pub(super) fn fork(
         validate_started_receipt(&receipt, &id)
             .with_context(|| format!("fork {id} moved, but its initial task was not confirmed"))?;
     }
-    let result = serde_json::json!({"session_id": id, "parent_id": parent_id, "host": moved.host, "started": prompt.is_some(), "attach_command": moved.attach_command, "return_command": moved.return_command});
+    let result = serde_json::json!({"session_id": id, "parent_id": parent_id, "host": moved.host, "started": prompt.is_some(), "return_command": moved.return_command});
     if json {
         println!("{}", serde_json::to_string(&result)?);
     } else {
@@ -328,7 +328,7 @@ pub(super) fn inspect(reference: &str, messages: usize, log_lines: usize) -> Res
 const SUPERVISOR: &str = r#"
 trap '' HUP
 umask 077
-"$1" --no-update --no-selfdev --resume "$2" run --json -- "$4" 8>&- 9>&-
+"$1" --no-update --resume "$2" run --json -- "$4" 8>&- 9>&-
 code=$?
 tmp="$3.tmp.$$"
 printf '%s\n' "$code" > "$tmp" && mv -f -- "$tmp" "$3"

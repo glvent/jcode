@@ -254,11 +254,11 @@ impl Target {
                 // Distinguish a missing or broken binary (exit 127/126, or a
                 // dangling wrapper target) from an old one lacking a command.
                 script.push_str(&format!(
-                    "version=$({binary} --no-update --no-selfdev --version 2>&1) || {{ printf 'cloud jcode is not runnable: %s\\n' \"$version\" >&2; exit 3; }}\n"
+                    "version=$({binary} --no-update --version 2>&1) || {{ printf 'cloud jcode is not runnable: %s\\n' \"$version\" >&2; exit 3; }}\n"
                 ));
                 for command in REQUIRED_REMOTE_COMMANDS {
                     script.push_str(&format!(
-                    "out=$({binary} --no-update --no-selfdev cloud {command} --help 2>&1 >/dev/null) || {{ printf '%s\\ncloud protocol probe failed: {command} (remote %s)\\n' \"$out\" \"$version\" >&2; exit 4; }}\n"
+                    "out=$({binary} --no-update cloud {command} --help 2>&1 >/dev/null) || {{ printf '%s\\ncloud protocol probe failed: {command} (remote %s)\\n' \"$out\" \"$version\" >&2; exit 4; }}\n"
                 ));
                 }
                 let output = timed_move_stage("host capability verification", || {
@@ -468,7 +468,7 @@ impl Target {
         let binary = shell_quote(&self.remote_binary());
         let quoted: Vec<String> = args.iter().map(|arg| shell_quote(arg)).collect();
         let remote_cmd = format!(
-            "PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:$PATH\"; export PATH; exec {binary} --no-update --no-selfdev {}",
+            "PATH=\"$HOME/.local/bin:$HOME/.cargo/bin:$PATH\"; export PATH; exec {binary} --no-update {}",
             quoted.join(" ")
         );
         let command = match self.transport.as_deref() {

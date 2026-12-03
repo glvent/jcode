@@ -37,19 +37,6 @@ pub(crate) enum CloudEphemeralCommand {
         #[arg(long)]
         json: bool,
     },
-    /// Attach the real local Jcode TUI to the remote machine, without tmux.
-    Attach {
-        id: String,
-        /// Exact remote Jcode binary to use.
-        #[arg(long, default_value = "/opt/jcode-cloud/jcode")]
-        remote_binary: String,
-        #[arg(long)]
-        workdir: Option<String>,
-        #[arg(long)]
-        server_socket: Option<String>,
-        #[arg(long)]
-        session: Option<String>,
-    },
     /// Run a command remotely. stdin/stdout are preserved for scripts and uploads.
     Exec {
         id: String,
@@ -129,35 +116,8 @@ mod tests {
     }
 
     #[test]
-    fn ephemeral_attach_and_exec_do_not_steal_global_flags() {
+    fn ephemeral_exec_does_not_steal_global_flags() {
         let id = "cm_0123456789abcdef0123456789abcdef";
-        let args = Args::try_parse_from([
-            "jcode",
-            "cloud",
-            "ephemeral",
-            "attach",
-            id,
-            "--workdir",
-            "/home/ec2-user/bench",
-            "--server-socket",
-            "/run/user/1000/bench.sock",
-            "--session",
-            "test",
-            "--remote-binary",
-            "/opt/bench/jcode",
-        ])
-        .unwrap();
-        assert!(matches!(
-            args.command,
-            Some(Command::Cloud(CloudCommand::Ephemeral {
-                action: CloudEphemeralCommand::Attach {
-                    workdir: Some(_),
-                    server_socket: Some(_),
-                    session: Some(_),
-                    ..
-                }
-            }))
-        ));
         let args = Args::try_parse_from([
             "jcode",
             "cloud",

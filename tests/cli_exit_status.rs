@@ -51,6 +51,17 @@ fn help_exits_successfully_on_stdout() {
 }
 
 #[test]
+fn bare_command_prints_help_without_initializing_a_session() {
+    let output = invoke(&[]);
+    assert_eq!(output.status.code(), Some(0));
+    assert!(output.stderr.is_empty());
+    assert_eq!(output.stdout, invoke(&["--help"]).stdout);
+    for args in [["connect"], ["replay"], ["--debug-socket"], ["--ssh"]] {
+        assert_eq!(invoke(&args).status.code(), Some(2));
+    }
+}
+
+#[test]
 fn version_exits_successfully_on_stdout() {
     let output = invoke(&["--version"]);
     assert_eq!(output.status.code(), Some(0));

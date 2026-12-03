@@ -3,7 +3,7 @@ name = "jcode-companion"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "jcode companion: per-login helper for desktop-only effects (open, terminals, lid override, global voice, browser bridge updates)"
+description = "jcode companion: per-login helper for desktop-only effects (open, terminals, lid override, browser bridge updates)"
 
 # Runs in the user's graphical session. The harness server reaches it only
 # through jcode_base::companion_client and never links this crate.
@@ -16,7 +16,6 @@ jcode-base = { path = "../jcode-base", default-features = false }
 jcode-build-support = { path = "../jcode-build-support" }
 jcode-desktop-open = { path = "../jcode-desktop-open" }
 jcode-transport = { path = "../jcode-transport" }
-jcode-voice = { path = "../jcode-voice" }
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

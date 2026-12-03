@@ -366,7 +366,6 @@ pub(crate) struct MoveReport {
     pub repo_root: Option<String>,
     pub snapshot: Option<String>,
     pub dry_run: bool,
-    pub attach_command: String,
     pub return_command: String,
 }
 
@@ -715,7 +714,6 @@ pub(crate) fn run_move(
         repo_root: repo.as_ref().map(|r| r.root.clone()),
         snapshot: repo.as_ref().map(|r| r.snapshot.clone()),
         dry_run,
-        attach_command: format!("jcode cloud attach --session {session_id}"),
         return_command: format!("jcode cloud return --session {session_id}"),
     };
     if dry_run {
@@ -2196,7 +2194,6 @@ pub(crate) fn run_cli(command: super::args::CloudCommand) -> Result<()> {
             target,
             allow_active,
             dry_run,
-            attach,
             json,
         } => {
             let target = target_of(target);
@@ -2220,17 +2217,9 @@ pub(crate) fn run_cli(command: super::args::CloudCommand) -> Result<()> {
                 );
             } else {
                 println!(
-                    "Moved {} to `{}`.\n  Attach:        {}\n  Bring it back: {}",
-                    report.session_id, report.host, report.attach_command, report.return_command
+                    "Moved {} to `{}`.\n  Bring it back: {}",
+                    report.session_id, report.host, report.return_command
                 );
-            }
-            if attach && !report.dry_run {
-                exec_attach(
-                    &report.session_id,
-                    &report.host,
-                    report.repo_root.as_deref(),
-                    &target,
-                )?;
             }
             Ok(())
         }
@@ -2239,7 +2228,6 @@ pub(crate) fn run_cli(command: super::args::CloudCommand) -> Result<()> {
             target,
             refs_only,
             keep_local_auth,
-            attach,
             json,
         } => {
             let report = run_return(
@@ -2270,16 +2258,9 @@ pub(crate) fn run_cli(command: super::args::CloudCommand) -> Result<()> {
                     ),
                 };
                 println!(
-                    "Returned {} from `{}` ({} messages). Code: {merge}.\n  Resume: jcode --resume {}",
+                    "Returned {} from `{}` ({} messages). Code: {merge}.\n  Continue: jcode run --resume {} <message>",
                     report.session_id, report.host, report.messages, report.session_id
                 );
-            }
-            if attach {
-                let exe = std::env::current_exe()?;
-                let mut command = Command::new(exe);
-                command.arg("--resume").arg(&report.session_id);
-                let error = crate::platform::replace_process(&mut command);
-                bail!("failed to resume locally: {error}");
             }
             Ok(())
         }
@@ -2309,11 +2290,6 @@ pub(crate) fn run_cli(command: super::args::CloudCommand) -> Result<()> {
                 }
             }
             Ok(())
-        }
-        C::Attach { session } => {
-            let (id, host) = away_host(session.as_deref())?;
-            let root = storage::read_session_lease(&id).and_then(|l| l.repo_root);
-            exec_attach(&id, &host, root.as_deref(), &Target::default())
         }
         C::Machine { action } => {
             use super::args::CloudMachineAction as A;
@@ -2365,29 +2341,6 @@ pub(crate) fn run_cli(command: super::args::CloudCommand) -> Result<()> {
             })
         }
     }
-}
-
-/// Replace this process with a native SSH attach to the cloud session.
-fn exec_attach(
-    session_id: &str,
-    host: &str,
-    repo_root: Option<&str>,
-    target: &Target,
-) -> Result<()> {
-    let exe = std::env::current_exe()?;
-    let mut command = Command::new(exe);
-    command.arg("--ssh").arg(host);
-    command.arg("--ssh-binary").arg(target.remote_binary());
-    if let Some(root) = repo_root {
-        command.arg("--remote-working-dir").arg(root);
-        command.env("JCODE_SSH_LOCAL_WORKING_DIR", root);
-    }
-    command.arg("--resume").arg(session_id);
-    // The bridge still validates the original local lease and expiry. Attaching
-    // does not create a new grant or extend the time granted by the migration.
-    command.env("JCODE_CLOUD_ENV_SESSION", session_id);
-    let error = crate::platform::replace_process(&mut command);
-    bail!("failed to attach to `{host}`: {error}")
 }
 
 // ---------------------------------------------------------------------------
@@ -2575,143 +2528,5 @@ fn shell_quote(value: &str) -> String {
 fn step(phase: &str, detail: &str) {
     if std::env::var_os("JCODE_CLOUD_QUIET").is_none() {
         eprintln!("[cloud {phase}] {detail}");
-    }
-}
-
-// ---------------------------------------------------------------------------
-// TUI handoff (`/cloud`, `/local`)
-// ---------------------------------------------------------------------------
-
-static STASHED_HANDOFF: std::sync::Mutex<Option<crate::tui::CloudHandoff>> =
-    std::sync::Mutex::new(None);
-
-pub(crate) fn stash_handoff(handoff: crate::tui::CloudHandoff) {
-    *STASHED_HANDOFF
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(handoff);
-}
-
-pub(crate) fn take_stashed_handoff() -> Option<crate::tui::CloudHandoff> {
-    STASHED_HANDOFF
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
-        .take()
-}
-
-/// Replace this client with one attached where the session now lives.
-pub(crate) fn exec_handoff(handoff: crate::tui::CloudHandoff) -> Result<()> {
-    let mut command = handoff_command(handoff)?;
-    let error = crate::platform::replace_process(&mut command);
-    bail!("failed to reattach after cloud move: {error}")
-}
-
-fn handoff_command(handoff: crate::tui::CloudHandoff) -> Result<Command> {
-    let exe = std::env::current_exe()?;
-    let mut command = Command::new(&exe);
-    // Never inherit the previous SSH attach identity.
-    for var in [
-        "JCODE_SSH_REMOTE",
-        "JCODE_SSH_BINARY",
-        "JCODE_SSH_WORKING_DIR",
-        "JCODE_SSH_SERVER_SOCKET",
-        "JCODE_SSH_LOCAL_WORKING_DIR",
-        "JCODE_SSH_LOCAL_IS_SOURCE",
-        "JCODE_SSH_LAST_TRANSFER_AT",
-        "JCODE_SSH_CONFIG",
-        "JCODE_SOCKET",
-        "JCODE_CLOUD_HANDOFF_PREVIEW_SESSION",
-        "JCODE_CLOUD_ENV_SESSION",
-        "JCODE_CLOUD_CONTINUE_MESSAGE",
-    ] {
-        command.env_remove(var);
-    }
-    let just_migrated = matches!(&handoff, crate::tui::CloudHandoff::Remote { .. });
-    match handoff {
-        crate::tui::CloudHandoff::Remote {
-            session_id,
-            host,
-            working_dir,
-        }
-        | crate::tui::CloudHandoff::RemoteResume {
-            session_id,
-            host,
-            working_dir,
-        } => {
-            command.arg("--ssh").arg(&host);
-            if let Ok(binary) = std::env::var("JCODE_CLOUD_REMOTE_BINARY") {
-                command.arg("--ssh-binary").arg(binary);
-            }
-            if let Some(dir) = working_dir {
-                command.arg("--remote-working-dir").arg(&dir);
-                command.env("JCODE_SSH_LOCAL_WORKING_DIR", &dir);
-            }
-            command.arg("--resume").arg(&session_id);
-            // Only an explicit handoff may preview the matching local transcript.
-            command.env("JCODE_CLOUD_HANDOFF_PREVIEW_SESSION", &session_id);
-            if just_migrated {
-                command.env("JCODE_CLOUD_ENV_SESSION", &session_id);
-                command.env(
-                    "JCODE_CLOUD_CONTINUE_MESSAGE",
-                    "[jcode cloud] This session just moved to the cloud host. Read the migration notice above, verify the environment you need is here, then continue the task exactly where you left off.",
-                );
-            }
-        }
-        crate::tui::CloudHandoff::Local { session_id } => {
-            if let Some(root) = storage::read_session_lease(&session_id).and_then(|l| l.repo_root) {
-                command.current_dir(root);
-            }
-            command.arg("--resume").arg(&session_id);
-        }
-    }
-    Ok(command)
-}
-
-#[cfg(test)]
-mod resume_handoff_tests {
-    use super::*;
-
-    #[test]
-    fn cloud_resume_handoff_does_not_continue_or_grant_local_resources() {
-        let command = handoff_command(crate::tui::CloudHandoff::RemoteResume {
-            session_id: "session_cloud_123".into(),
-            host: "dev-cloud".into(),
-            working_dir: Some("/workspace/project".into()),
-        })
-        .unwrap();
-        let args: Vec<_> = command
-            .get_args()
-            .map(|arg| arg.to_string_lossy().into_owned())
-            .collect();
-        assert!(args.windows(2).any(|pair| pair == ["--ssh", "dev-cloud"]));
-        assert!(
-            args.windows(2)
-                .any(|pair| pair == ["--resume", "session_cloud_123"])
-        );
-        for name in [
-            "JCODE_CLOUD_CONTINUE_MESSAGE",
-            "JCODE_CLOUD_ENV_SESSION",
-            "JCODE_SOCKET",
-        ] {
-            assert!(
-                command
-                    .get_envs()
-                    .any(|(key, value)| key == name && value.is_none())
-            );
-        }
-    }
-
-    #[test]
-    fn cloud_migration_handoff_still_continues_the_moved_task() {
-        let command = handoff_command(crate::tui::CloudHandoff::Remote {
-            session_id: "session_cloud_123".into(),
-            host: "dev-cloud".into(),
-            working_dir: None,
-        })
-        .unwrap();
-        assert!(
-            command
-                .get_envs()
-                .any(|(key, value)| key == "JCODE_CLOUD_CONTINUE_MESSAGE" && value.is_some())
-        );
     }
 }

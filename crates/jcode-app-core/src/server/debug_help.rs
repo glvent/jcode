@@ -167,23 +167,10 @@ CLIENT COMMANDS (client: prefix):
   client:history           - Get display messages
   client:help              - Client command help
 
-TESTER COMMANDS (tester: prefix):
-  tester:spawn             - Spawn new tester instance
-  tester:list              - List active testers
-  tester:<id>:frame        - Get frame from tester
-  tester:<id>:message:<t>  - Send message to tester
-  tester:<id>:inject:<t>   - Inject display message (no send)
-  tester:<id>:state        - Get tester state
-  tester:<id>:scroll-test  - Run offscreen scroll+diagram test
-  tester:<id>:scroll-suite - Run scroll+diagram test suite
-  tester:<id>:side-panel-latency - Benchmark headless side-panel input->frame latency
-  tester:<id>:mermaid-ui-bench - Benchmark live Mermaid UI render path
-  tester:<id>:stop         - Stop tester
 
 Examples:
   {"type":"debug_command","id":1,"command":"state"}
   {"type":"debug_command","id":2,"command":"client:frame"}
-  {"type":"debug_command","id":3,"command":"tester:list"}
   {"type":"debug_command","id":4,"command":"set_provider:openai","session_id":"..."}
   {"type":"debug_command","id":5,"command":"swarm:info:/home/user/project"}"#
         .to_string()

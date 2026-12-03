@@ -1,4 +1,3 @@
-use super::wait_for_reloading_server;
 use crate::build;
 use crate::{provider, session, storage, tool};
 use std::ffi::{OsStr, OsString};
@@ -34,13 +33,6 @@ impl Drop for EnvVarGuard {
             }
         }
     }
-}
-
-fn set_socket_test_env(socket_path: &Path, runtime_dir: &Path) -> EnvVarGuard {
-    let guard = EnvVarGuard::capture(&["JCODE_SOCKET", "JCODE_RUNTIME_DIR"]);
-    crate::server::set_socket_path(socket_path.to_str().expect("utf8 socket path"));
-    crate::env::set_var("JCODE_RUNTIME_DIR", runtime_dir);
-    guard
 }
 
 struct TestEnvGuard {
@@ -207,35 +199,6 @@ async fn test_selfdev_session_and_registry() {
     );
 }
 
-#[tokio::test]
-async fn test_wait_for_reloading_server_returns_false_when_reload_failed() {
-    let _guard = crate::storage::lock_test_env();
-    let temp = tempfile::tempdir().expect("tempdir");
-    let socket_path = temp.path().join("jcode.sock");
-    let _env = set_socket_test_env(&socket_path, temp.path());
-    crate::server::write_reload_state(
-        "reload-test",
-        "hash",
-        crate::server::ReloadPhase::Failed,
-        Some("boom".to_string()),
-    );
-
-    assert!(!wait_for_reloading_server().await);
-
-    crate::server::clear_reload_marker();
-}
-
-#[tokio::test]
-async fn test_wait_for_reloading_server_returns_true_for_live_listener() {
-    let _guard = crate::storage::lock_test_env();
-    let temp = tempfile::tempdir().expect("tempdir");
-    let socket_path = temp.path().join("jcode.sock");
-    let _env = set_socket_test_env(&socket_path, temp.path());
-    let _listener = crate::transport::Listener::bind(&socket_path).expect("bind listener");
-
-    assert!(wait_for_reloading_server().await);
-}
-
 fn isolated_launcher_env() -> (
     std::sync::MutexGuard<'static, ()>,
     EnvVarGuard,
@@ -323,13 +286,4 @@ fn test_selfdev_build_command_can_target_all() {
         build::selfdev_build_command_for_target(temp.path(), build::SelfDevBuildTarget::All);
     assert!(build.display.contains("-p jcode --bin jcode"));
     assert!(build.display.contains("-p jcode --bin jcode"));
-}
-
-#[test]
-fn test_selfdev_build_command_can_target_tui_only() {
-    let temp = tempfile::tempdir().expect("tempdir");
-    let build =
-        build::selfdev_build_command_for_target(temp.path(), build::SelfDevBuildTarget::Tui);
-    assert!(build.display.contains("-p jcode --bin jcode"));
-    assert!(!build.display.contains("jcode-desktop"));
 }

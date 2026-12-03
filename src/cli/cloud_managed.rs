@@ -171,7 +171,7 @@ fn managed_ssh_config(
          \x20 GlobalKnownHostsFile /dev/null\n\
          \x20 StrictHostKeyChecking yes\n\
          \x20 HostKeyAlias {HOST}\n\
-         \x20 ProxyCommand {exe} --no-update --no-selfdev cloud proxy\n\
+         \x20 ProxyCommand {exe} --no-update cloud proxy\n\
          {multiplexing}\
          \x20 ServerAliveInterval 30\n\
          \x20 ServerAliveCountMax 3\n",
@@ -705,7 +705,7 @@ probe() {{
   # Do not let a fast-release parent identity mask the candidate's real version.
   env -u JCODE_RUNTIME_RELEASE_SEMVER -u JCODE_RUNTIME_RELEASE_GIT_HASH \
     -u JCODE_RUNTIME_RELEASE_GIT_DATE -u JCODE_RUNTIME_RELEASE_GIT_TAG \
-    "$1" --no-update --no-selfdev "$2" "${{3:-}}" "${{4:-}}"
+    "$1" --no-update "$2" "${{3:-}}" "${{4:-}}"
 }}
 capable() {{
   if [ "$warm" = 1 ] && {{ [ "$1" = "$cli" ] || [ "$1" = "$backend" ]; }}; then return 0; fi
@@ -719,7 +719,7 @@ capable() {{
 version_output() {{
   env -u JCODE_RUNTIME_RELEASE_SEMVER -u JCODE_RUNTIME_RELEASE_GIT_HASH \
     -u JCODE_RUNTIME_RELEASE_GIT_DATE -u JCODE_RUNTIME_RELEASE_GIT_TAG \
-    "$1" --no-update --no-selfdev --version 2>/dev/null
+    "$1" --no-update --version 2>/dev/null
 }}
 version_matches() {{
   # Development candidates are byte-verified by the sender and capability-tested
@@ -993,15 +993,9 @@ mod tests {
         crate::env::set_var("JCODE_API_KEY", "offline-test-account");
         crate::env::set_var("JCODE_API_BASE", &base);
 
-        let args = Args::try_parse_from([
-            "jcode",
-            "--no-update",
-            "--no-selfdev",
-            "cloud",
-            "machine",
-            "prepare-ssh",
-        ])
-        .unwrap();
+        let args =
+            Args::try_parse_from(["jcode", "--no-update", "cloud", "machine", "prepare-ssh"])
+                .unwrap();
         assert!(matches!(
             args.command,
             Some(super::super::args::Command::Cloud(CloudCommand::Machine {

@@ -15,48 +15,20 @@ pub(crate) use google::{GoogleAccessTierArg, GoogleLoginArgs};
 pub(crate) use mcp::McpCommand;
 
 mod value_enums;
-pub(crate) use value_enums::{ProviderAuthArg, TranscriptModeArg};
+pub(crate) use value_enums::ProviderAuthArg;
 
 #[derive(Parser, Debug)]
 #[command(name = "jcode")]
 #[command(version = jcode_build_meta::version())]
 #[command(about = "J-Code: A coding agent using Claude Max or ChatGPT Pro subscriptions")]
 pub(crate) struct Args {
-    /// Experimental voice conversation mode with local spoken replies
-    #[arg(long, global = true)]
-    pub(crate) jarvis: bool,
-
-    /// Experimental continuous microphone capture with actionable-speech gating
-    #[arg(long, global = true)]
-    pub(crate) jarvis_always_on: bool,
-
-    /// Opt in to passive local window metadata in Jarvis mode (no screenshots)
-    #[arg(long, global = true)]
-    pub(crate) jarvis_screen: bool,
-
-    /// Initial provider to use (jcode, claude, openai, openai-api, openrouter, azure, opencode, opencode-go, zai, 302ai, baseten, conifer, cortecs, comtegra, deepseek, fpt, firmware, huggingface, moonshotai, nebius, scaleway, stackit, groq, mistral, perplexity, togetherai, deepinfra, xai, grok-build, nvidia-nim, lmstudio, ollama, chutes, cerebras, alibaba-coding-plan, openai-compatible, cursor, copilot, gemini, antigravity, google, or auto-detect). Interactive sessions can switch providers with /model.
+    /// Initial provider to use (jcode, claude, openai, openai-api, openrouter, azure, opencode, opencode-go, zai, 302ai, baseten, conifer, cortecs, comtegra, deepseek, fpt, firmware, huggingface, moonshotai, nebius, scaleway, stackit, groq, mistral, perplexity, togetherai, deepinfra, xai, grok-build, nvidia-nim, lmstudio, ollama, chutes, cerebras, alibaba-coding-plan, openai-compatible, cursor, copilot, gemini, antigravity, google, or auto-detect).
     #[arg(short, long, default_value = "auto", global = true)]
     pub(crate) provider: ProviderChoice,
 
     /// Working directory for the local client process
     #[arg(short = 'C', long, global = true)]
     pub(crate) cwd: Option<String>,
-
-    /// Working directory to send to a remote server when using --socket
-    #[arg(long, global = true)]
-    pub(crate) remote_working_dir: Option<String>,
-
-    /// Run the UI locally and attach to the persistent Jcode server on this SSH host
-    #[arg(long, global = true, conflicts_with = "socket", value_name = "HOST")]
-    pub(crate) ssh: Option<String>,
-
-    /// Remote Jcode executable name or literal path (requires --ssh)
-    #[arg(long, global = true, requires = "ssh", value_name = "PATH")]
-    pub(crate) ssh_binary: Option<String>,
-
-    /// Remote daemon socket override, for isolated servers (requires --ssh)
-    #[arg(long, global = true, requires = "ssh", value_name = "PATH")]
-    pub(crate) ssh_server_socket: Option<String>,
 
     /// Skip the automatic update check
     #[arg(long, global = true)]
@@ -74,31 +46,9 @@ pub(crate) struct Args {
     #[arg(long, global = true)]
     pub(crate) quiet: bool,
 
-    /// Resume a session by ID, or list sessions if no ID provided
-    #[arg(long, global = true, num_args = 0..=1, default_missing_value = "")]
-    pub(crate) resume: Option<String>,
-
-    /// Internal: launched as a freshly spawned window, so skip heavy local resume bootstrap.
-    #[arg(long, global = true, hide = true)]
-    pub(crate) fresh_spawn: bool,
-
-    /// Internal: canonical global hotkey that launched this process.
-    #[arg(long, global = true, hide = true, value_name = "CHORD")]
-    pub(crate) spawn_hotkey: Option<String>,
-
-    /// Disable auto-detection of jcode repository and self-dev mode
+    /// Resume a session by ID
     #[arg(long, global = true)]
-    pub(crate) no_selfdev: bool,
-
-    /// Rehearse first-run onboarding on launch: the real flow, as if jcode
-    /// were new on this machine (same as `/onboarding-sim`).
-    #[arg(long = "onboarding-sim")]
-    pub(crate) onboarding_sim: bool,
-
-    /// Launch the normal TUI, skip onboarding, then autoplay a safe simulation
-    /// of receiving, downloading, installing, and restarting after an update.
-    #[arg(long = "update-sim")]
-    pub(crate) update_sim: bool,
+    pub(crate) resume: Option<String>,
 
     /// Custom socket path for server/client communication.
     ///
@@ -121,10 +71,6 @@ pub(crate) struct Args {
     /// Operator/dev mode: tunnel to a serverless runtime over SSH instead of HTTPS auth exchange
     #[arg(long, global = true)]
     pub(crate) serverless_host: Option<String>,
-
-    /// Enable debug socket (broadcasts all TUI state changes)
-    #[arg(long, global = true)]
-    pub(crate) debug_socket: bool,
 
     /// Model to use (e.g., claude-opus-4-6, gpt-5.5)
     #[arg(short, long, global = true)]
@@ -201,9 +147,6 @@ pub(crate) enum Command {
         #[command(subcommand)]
         action: ServerCommand,
     },
-
-    /// Connect to a running server
-    Connect,
 
     /// Run a single message and exit
     Run {
@@ -309,7 +252,7 @@ pub(crate) enum Command {
         action: MobileCommand,
     },
 
-    /// Run in simple REPL mode (no TUI)
+    /// Read prompts from standard input in a REPL
     Repl,
 
     /// Update jcode to the latest version
@@ -349,10 +292,10 @@ pub(crate) enum Command {
     #[command(subcommand)]
     Telemetry(TelemetryCommand),
 
-    /// Self-development mode: run as a canary session on the shared server
+    /// Build and publish the local source checkout
     #[command(alias = "selfdev")]
     SelfDev {
-        /// Build and test a new canary version before launching
+        /// Build the current source version
         #[arg(long)]
         build: bool,
     },
@@ -418,46 +361,12 @@ pub(crate) enum Command {
     /// Review and respond to pending ambient permission requests
     Permissions,
 
-    /// Inject externally transcribed text into the active Jcode TUI
-    Transcript {
-        /// Transcript text. If omitted, reads from stdin.
-        text: Option<String>,
-
-        /// How to apply the transcript inside Jcode
-        #[arg(long, value_enum, default_value = "send")]
-        mode: TranscriptModeArg,
-
-        /// Target a specific live session instead of the active TUI
-        #[arg(short = 'S', long)]
-        session: Option<String>,
-    },
-
-    /// Run the desktop companion: opens URLs and terminals, global voice and
+    /// Run the desktop companion: opens URLs and terminals and
     /// the lid override for the shared server, in this login session
     Companion {
         /// Report whether a companion is running and exit
         #[arg(long)]
         status: bool,
-
-        /// Do not run the global push-to-talk listener
-        #[arg(long)]
-        no_voice: bool,
-
-        /// Do not show the live waveform in the focused Jcode CLI
-        #[arg(long)]
-        no_voice_waveform: bool,
-
-        /// Do not show desktop notifications for push-to-talk
-        #[arg(long)]
-        no_voice_notifications: bool,
-
-        /// Do not use the Fn key as push-to-talk for always-on Jarvis
-        #[arg(long)]
-        no_jarvis_fn_key: bool,
-
-        /// Do not open an always-on Jarvis when Fn is held and none is running
-        #[arg(long)]
-        no_jarvis_fn_launch: bool,
 
         /// Do not handle open/reveal requests (clients open locally)
         #[arg(long)]
@@ -476,34 +385,12 @@ pub(crate) enum Command {
         no_browser_updates: bool,
     },
 
-    /// Run configured dictation: send to last-focused jcode client or type raw text
+    /// Run configured dictation: print the transcript or type it into the focused app
     Dictate {
-        /// Type the transcript into the focused app instead of sending to jcode
+        /// Type the transcript into the focused app instead of printing it
         #[arg(long)]
         r#type: bool,
     },
-
-    /// Set up the platform global hotkey to launch jcode
-    SetupHotkey {
-        /// Internal: run as the macOS hotkey listener process.
-        #[arg(long, hide = true)]
-        listen_macos_hotkey: bool,
-
-        /// Internal: show a rate-limited shortcut reminder from a CLI SessionStart hook.
-        #[arg(long, hide = true, value_name = "CLI")]
-        notify_cli_launch: Option<String>,
-
-        /// Internal: run as the Windows hotkey listener process.
-        #[arg(long, hide = true)]
-        listen_windows_hotkey: bool,
-
-        /// Remove the installed platform global hotkey listener.
-        #[arg(long)]
-        uninstall: bool,
-    },
-
-    /// Install platform launcher integration (Windows shortcut; macOS notification helper)
-    SetupLauncher,
 
     /// Browser automation setup and status
     Browser {
@@ -514,56 +401,6 @@ pub(crate) enum Command {
         /// Browser to target: auto (default: detect your browser), firefox,
         /// chrome, chromium, edge, brave, or safari
         browser: Option<String>,
-    },
-
-    /// Replay a saved session in the TUI
-    Replay {
-        /// Session ID, name, or path to session JSON file
-        session: String,
-
-        /// Replay related swarm sessions together in a synchronized multi-pane view
-        #[arg(long)]
-        swarm: bool,
-
-        /// Export timeline as JSON instead of playing
-        #[arg(long)]
-        export: bool,
-
-        /// Playback speed multiplier (default: 1.0)
-        #[arg(long, default_value = "1.0")]
-        speed: f64,
-
-        /// Path to an edited timeline JSON file (overrides session timing)
-        #[arg(long)]
-        timeline: Option<String>,
-
-        /// Auto-edit timeline: compress tool call wait times and gaps between prompts
-        #[arg(long)]
-        auto_edit: bool,
-
-        /// Export as video file (auto-generates name if no path given)
-        #[arg(long, default_missing_value = "auto", num_args = 0..=1)]
-        video: Option<String>,
-
-        /// Video width in columns (default: 120)
-        #[arg(long, default_value = "120")]
-        cols: u16,
-
-        /// Video height in rows (default: 40)
-        #[arg(long, default_value = "40")]
-        rows: u16,
-
-        /// Video frames per second (default: 60)
-        #[arg(long, default_value = "60")]
-        fps: u32,
-
-        /// Force centered layout (overrides config)
-        #[arg(long, conflicts_with = "no_centered")]
-        centered: bool,
-
-        /// Force left-aligned (non-centered) layout (overrides config)
-        #[arg(long, conflicts_with = "centered")]
-        no_centered: bool,
     },
 
     /// Model management commands
@@ -653,12 +490,6 @@ pub(crate) enum Command {
         /// Maximum uncovered provider/model gaps to show in the text coverage report
         #[arg(long, requires = "coverage", default_value_t = 50)]
         coverage_limit: usize,
-    },
-
-    /// Save or restore the current set of open jcode windows across a system reboot
-    Restart {
-        #[command(subcommand)]
-        action: RestartCommand,
     },
 
     /// Show a live macOS menu bar indicator with running/streaming session counts
@@ -940,9 +771,6 @@ pub(crate) enum CloudCommand {
         /// Prepare and verify only. Do not hand ownership to the cloud host.
         #[arg(long)]
         dry_run: bool,
-        /// After a successful move, attach this terminal to the cloud session.
-        #[arg(long)]
-        attach: bool,
         #[arg(long)]
         json: bool,
     },
@@ -960,9 +788,6 @@ pub(crate) enum CloudCommand {
         /// Keep local OAuth credentials instead of importing the cloud copy. Useful when recovering an old session after signing in again locally.
         #[arg(long)]
         keep_local_auth: bool,
-        /// After returning, resume the session in this terminal.
-        #[arg(long)]
-        attach: bool,
         #[arg(long)]
         json: bool,
     },
@@ -1070,12 +895,6 @@ pub(crate) enum CloudCommand {
         message: String,
     },
 
-    /// Attach this terminal to a session that lives on a cloud host.
-    Attach {
-        #[arg(long)]
-        session: Option<String>,
-    },
-
     /// Show, wake, or stop the Jcode Cloud machine included with your Jcode
     /// subscription. Its disk persists while it sleeps.
     Machine {
@@ -1180,9 +999,6 @@ pub(crate) struct CloudMoveTarget {
 mod cloud_sessions;
 pub(crate) use cloud_sessions::*;
 
-#[path = "args/restart.rs"]
-mod restart;
-pub(crate) use restart::RestartCommand;
 #[path = "args_management.rs"]
 mod management;
 pub(crate) use management::AmbientCommand;

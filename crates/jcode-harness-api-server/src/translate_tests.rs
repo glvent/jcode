@@ -1280,7 +1280,7 @@ fn create_session_in_a_jcode_checkout_requests_selfdev() {
         .parent()
         .and_then(std::path::Path::parent)
         .expect("workspace root")
-        .join("crates/jcode-tui");
+        .join("crates/jcode-app-core");
     let out = state.api_request_to_legacy(&json!({
         "req": "create_session",
         "id": 1,

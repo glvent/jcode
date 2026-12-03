@@ -37,7 +37,8 @@ fn validate_id(id: &str) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn host_id(host: &str) -> Option<&str> {
+#[cfg(test)]
+fn host_id(host: &str) -> Option<&str> {
     host.strip_prefix(HOST_PREFIX)
         .filter(|id| validate_id(id).is_ok())
 }
@@ -76,7 +77,7 @@ fn ssh_config(id: &str, dir: &Path, exe: &Path) -> Result<String> {
          \x20 GlobalKnownHostsFile /dev/null\n\
          \x20 StrictHostKeyChecking yes\n\
          \x20 HostKeyAlias {host}\n\
-         \x20 ProxyCommand {exe} --no-update --no-selfdev cloud ephemeral proxy {id}\n\
+         \x20 ProxyCommand {exe} --no-update cloud ephemeral proxy {id}\n\
          \x20 ControlMaster no\n\
          \x20 ControlPath none\n\
          \x20 ForwardAgent no\n\
@@ -249,8 +250,8 @@ pub(crate) fn run_cli(action: CloudEphemeralCommand) -> Result<()> {
             print_machine(&machine, json)?;
             if !json {
                 println!(
-                    "Attach: jcode cloud ephemeral attach {}\nDestroy: jcode cloud ephemeral terminate {} --yes",
-                    machine.id, machine.id
+                    "Destroy: jcode cloud ephemeral terminate {} --yes",
+                    machine.id
                 );
             }
         }
@@ -277,39 +278,6 @@ pub(crate) fn run_cli(action: CloudEphemeralCommand) -> Result<()> {
             let machine: Machine =
                 cloud_managed::request_json("DELETE", &machine_path(&id)?, None)?;
             print_machine(&machine, json)?;
-        }
-        C::Attach {
-            id,
-            remote_binary,
-            workdir,
-            server_socket,
-            session,
-        } => {
-            ssh_args(&id)?;
-            let mut child = Command::new(std::env::current_exe()?);
-            child.args([
-                "--no-update",
-                "--no-selfdev",
-                "--ssh",
-                &machine_host(&id)?,
-                "--ssh-binary",
-                &remote_binary,
-            ]);
-            if let Some(dir) = workdir {
-                child.args(["--remote-working-dir", &dir]);
-            }
-            if let Some(socket) = server_socket {
-                child.args(["--ssh-server-socket", &socket]);
-            }
-            if let Some(session) = session {
-                child.args(["--resume", &session]);
-            }
-            let status = child
-                .status()
-                .context("start local TUI for ephemeral machine")?;
-            if !status.success() {
-                bail!("cloud TUI exited with {status}");
-            }
         }
         C::Exec { id, command } => {
             let shell = remote_command(&command)?;

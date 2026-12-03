@@ -1,0 +1,3 @@
+## Product Focus
+
+This checkout contains the Jcode CLI and backend. Build the CLI with `selfdev build target=cli` (package and binary `jcode`). Jcode Desktop lives in a separate repository.

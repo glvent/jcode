@@ -1,5 +1,5 @@
 //! SSH-free HTTPS client for connecting any Jcode account user to the shared
-//! multi-tenant `ServerlessGateway` (`jcode --serverless`).
+//! multi-tenant `ServerlessGateway` (`jcode --serverless run`).
 //!
 //! Flow:
 //! 1. Load the user's Jcode account token (`jcode-subscription.env` / `JCODE_API_KEY`).
@@ -36,9 +36,9 @@ pub const SERVERLESS_TENANT_ENV: &str = "JCODE_SERVERLESS_TENANT";
 pub const SERVERLESS_STORED_PROVIDERS_ENV: &str = "JCODE_SERVERLESS_STORED_PROVIDERS";
 
 /// Exchange the user's Jcode account token + local BYOK auths and populate the
-/// process environment so the full Jcode TUI launches directly against the
+/// process environment for requests to the
 /// serverless runtime.
-pub async fn bootstrap_serverless_tui_env(
+pub async fn bootstrap_serverless_env(
     gateway_url: &str,
     provider_arg: &str,
 ) -> Result<GrantExchange> {
@@ -72,8 +72,7 @@ pub async fn bootstrap_serverless_tui_env(
     Ok(ex)
 }
 
-/// Provider backed by the remote multi-tenant `ServerlessGateway` so the full
-/// local Jcode TUI can run turns seamlessly over HTTPS using `X-Jcode-Tenant-Grant`.
+/// Provider backed by the remote multi-tenant `ServerlessGateway` for HTTPS turns using `X-Jcode-Tenant-Grant`.
 pub struct ServerlessGatewayProvider {
     gateway_url: String,
     grant: String,

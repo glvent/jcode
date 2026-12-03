@@ -36,7 +36,8 @@ pub struct SelfDevBuildCommand {
 #[serde(rename_all = "snake_case")]
 pub enum SelfDevBuildTarget {
     Auto,
-    Tui,
+    #[serde(alias = "tui")]
+    Cli,
     All,
 }
 
@@ -44,10 +45,10 @@ impl SelfDevBuildTarget {
     pub fn parse(value: Option<&str>) -> Result<Self> {
         match value.unwrap_or("auto").trim().to_ascii_lowercase().as_str() {
             "" | "auto" => Ok(Self::Auto),
-            "tui" | "jcode" => Ok(Self::Tui),
+            "cli" | "jcode" => Ok(Self::Cli),
             "all" | "both" => Ok(Self::All),
             other => anyhow::bail!(
-                "invalid selfdev build target `{}`; expected auto, tui, or all",
+                "invalid selfdev build target `{}`; expected auto, cli, or all",
                 other
             ),
         }

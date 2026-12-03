@@ -28,7 +28,7 @@ mod parallel_messages;
 mod persistence;
 pub mod prewarm;
 mod reload_handoff;
-mod render;
+pub(crate) mod render;
 mod storage_paths;
 pub use crash::{
     CrashedSessionsInfo, detect_crashed_sessions, find_recent_crashed_sessions,

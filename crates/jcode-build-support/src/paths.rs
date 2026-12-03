@@ -202,7 +202,7 @@ fn selfdev_build_command_for_target_on_platform(
         explicit => explicit,
     };
     let specs = match target {
-        SelfDevBuildTarget::Tui => vec![("jcode", "jcode")],
+        SelfDevBuildTarget::Cli => vec![("jcode", "jcode")],
         SelfDevBuildTarget::All | SelfDevBuildTarget::Auto => vec![("jcode", "jcode")],
     };
     let wrapper = repo_dir.join("scripts").join("dev_cargo.sh");
@@ -284,10 +284,10 @@ fn infer_selfdev_build_target(repo_dir: &Path) -> SelfDevBuildTarget {
         .current_dir(repo_dir)
         .output();
     let Ok(output) = output else {
-        return SelfDevBuildTarget::Tui;
+        return SelfDevBuildTarget::Cli;
     };
     if !output.status.success() {
-        return SelfDevBuildTarget::Tui;
+        return SelfDevBuildTarget::Cli;
     }
     let text = String::from_utf8_lossy(&output.stdout);
     let paths: Vec<String> = text.lines().map(porcelain_path).collect();
@@ -312,9 +312,9 @@ fn build_target_for_paths<'a>(paths: impl Iterator<Item = &'a str>) -> SelfDevBu
         if path.is_empty() {
             continue;
         }
-        return SelfDevBuildTarget::Tui;
+        return SelfDevBuildTarget::Cli;
     }
-    SelfDevBuildTarget::Tui
+    SelfDevBuildTarget::Cli
 }
 
 fn shell_escape(value: &str) -> String {
@@ -674,7 +674,7 @@ mod tests {
     fn every_build_target_builds_its_own_package() {
         let repo = repo_fixture(false);
         let cases = [
-            (SelfDevBuildTarget::Tui, vec!["-p jcode "]),
+            (SelfDevBuildTarget::Cli, vec!["-p jcode "]),
             (SelfDevBuildTarget::All, vec!["-p jcode "]),
         ];
         for (target, expected) in cases {
@@ -699,7 +699,7 @@ mod tests {
 
         let command = selfdev_build_command_for_target_on_platform(
             repo.path(),
-            SelfDevBuildTarget::Tui,
+            SelfDevBuildTarget::Cli,
             true,
         );
 
@@ -731,7 +731,7 @@ mod tests {
 
         let command = selfdev_build_command_for_target_on_platform(
             repo.path(),
-            SelfDevBuildTarget::Tui,
+            SelfDevBuildTarget::Cli,
             false,
         );
 
@@ -746,7 +746,7 @@ mod tests {
     }
 
     #[test]
-    fn windows_cargo_args_build_the_tui_for_all() {
+    fn windows_cargo_args_build_the_cli_for_all() {
         let repo = repo_fixture(false);
         let command = selfdev_build_command_for_target_on_platform(
             repo.path(),
@@ -772,11 +772,14 @@ mod tests {
     #[test]
     fn auto_routes_changed_paths_to_the_right_binary() {
         let cases: Vec<(Vec<&str>, SelfDevBuildTarget)> = vec![
-            (vec![], SelfDevBuildTarget::Tui),
-            (vec!["src/main.rs"], SelfDevBuildTarget::Tui),
-            (vec!["crates/jcode-tui/src/lib.rs"], SelfDevBuildTarget::Tui),
-            (vec!["Cargo.toml"], SelfDevBuildTarget::Tui),
-            (vec!["Cargo.lock"], SelfDevBuildTarget::Tui),
+            (vec![], SelfDevBuildTarget::Cli),
+            (vec!["src/main.rs"], SelfDevBuildTarget::Cli),
+            (
+                vec!["crates/jcode-app-core/src/lib.rs"],
+                SelfDevBuildTarget::Cli,
+            ),
+            (vec!["Cargo.toml"], SelfDevBuildTarget::Cli),
+            (vec!["Cargo.lock"], SelfDevBuildTarget::Cli),
         ];
         for (paths, expected) in cases {
             assert_eq!(
@@ -791,19 +794,19 @@ mod tests {
     fn porcelain_lines_are_parsed_including_renames() {
         assert_eq!(porcelain_path(" M src/main.rs"), "src/main.rs");
         assert_eq!(
-            porcelain_path("?? crates/jcode-tui/src/new.rs"),
-            "crates/jcode-tui/src/new.rs"
+            porcelain_path("?? crates/jcode-app-core/src/new.rs"),
+            "crates/jcode-app-core/src/new.rs"
         );
         assert_eq!(
-            porcelain_path("R  old/path.rs -> crates/jcode-tui/src/moved.rs"),
-            "crates/jcode-tui/src/moved.rs"
+            porcelain_path("R  old/path.rs -> crates/jcode-app-core/src/moved.rs"),
+            "crates/jcode-app-core/src/moved.rs"
         );
     }
 
     #[test]
     fn build_targets_parse_from_their_names() {
         for (name, expected) in [
-            ("tui", SelfDevBuildTarget::Tui),
+            ("cli", SelfDevBuildTarget::Cli),
             ("all", SelfDevBuildTarget::All),
             ("auto", SelfDevBuildTarget::Auto),
         ] {

@@ -399,14 +399,13 @@ mod macos {
     use std::collections::{HashMap, HashSet};
 
     use objc2::rc::Retained;
-    use objc2::runtime::AnyObject;
-    use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+    use objc2::{MainThreadMarker, MainThreadOnly};
     use objc2_app_kit::{
         NSApplication, NSApplicationActivationPolicy, NSCellImagePosition, NSColor, NSFont,
         NSFontWeightRegular, NSImage, NSImageSymbolConfiguration, NSMenu, NSMenuItem, NSStatusBar,
         NSStatusItem, NSVariableStatusItemLength,
     };
-    use objc2_foundation::{NSArray, NSObject, NSString, NSUserDefaults, ns_string};
+    use objc2_foundation::{NSArray, NSString, NSUserDefaults, ns_string};
 
     /// Poll interval for refreshing the counts (milliseconds).
     const REFRESH_INTERVAL_MS: u64 = 1000;
@@ -480,60 +479,7 @@ mod macos {
     /// Autosave name under which macOS persists the status item's position.
     const STATUS_ITEM_AUTOSAVE: &str = "jcode-menubar";
 
-    /// Number of fixed items at the end of the menu (separator, New Window,
-    /// separator, Quit). Session rows are inserted between the summary header
-    /// and this tail.
-    const MENU_TAIL_ITEMS: isize = 4;
-
-    define_class!(
-           // SAFETY: NSObject has no subclassing requirements and MenuHandler
-           // does not implement Drop.
-           #[unsafe(super(NSObject))]
-           #[thread_kind = MainThreadOnly]
-           #[name = "JcodeMenubarHandler"]
-           struct MenuHandler;
-
-           impl MenuHandler {
-               /// Open the clicked session (stored in the item's representedObject)
-               /// in a new terminal window via `jcode --resume <id>`.
-               #[unsafe(method(openSession:))]
-               fn open_session(&self, sender: &NSMenuItem)
-    {
-                   let Some(object) = sender.representedObject() else {
-                       return;
-                   };
-                   let Ok(session_id) = object.downcast::<NSString>() else {
-                       return;
-                   };
-                   launch_jcode_window(vec!["--resume".to_string(), session_id.to_string()]);
-               }
-
-               /// Launch a brand-new jcode session in a new terminal window.
-               #[unsafe(method(newWindow:))]
-               fn new_window(&self, _sender: &NSMenuItem) {
-                   launch_jcode_window(Vec::new());
-               }
-           }
-       );
-
-    impl MenuHandler {
-        fn new(mtm: MainThreadMarker) -> Retained<Self> {
-            let this = Self::alloc(mtm).set_ivars(());
-            unsafe { msg_send![super(this), init] }
-        }
-    }
-
-    /// Launch a jcode window off the main thread so slow terminal startup
-    /// (osascript / `open`) never blocks the menu bar UI.
-    fn launch_jcode_window(args: Vec<String>) {
-        std::thread::spawn(move || {
-            if let Err(err) = crate::setup_hints::launch_jcode_in_macos_terminal(&args) {
-                crate::logging::warn(&format!(
-                    "menubar: failed to launch jcode window ({args:?}): {err}"
-                ));
-            }
-        });
-    }
+    const MENU_TAIL_ITEMS: isize = 2;
 
     pub(super) fn run_status_item_app() {
         let mtm = MainThreadMarker::new()
@@ -608,30 +554,12 @@ mod macos {
             button.setFont(Some(&title_font));
         }
 
-        // The target of menu item actions. NSMenuItem holds its target weakly,
-        // so keep a strong reference alive in the refresh closure below.
-        let handler = MenuHandler::new(mtm);
-
-        // Build the dropdown menu: summary header, dynamic session rows, then
-        // a fixed tail (New Window / Quit).
         let menu = NSMenu::new(mtm);
         let summary_item = NSMenuItem::new(mtm);
         summary_item.setEnabled(false);
         menu.addItem(&summary_item);
 
         menu.addItem(&NSMenuItem::separatorItem(mtm));
-        let new_window_item = unsafe {
-            NSMenuItem::initWithTitle_action_keyEquivalent(
-                NSMenuItem::alloc(mtm),
-                ns_string!("New jcode Window"),
-                Some(sel!(newWindow:)),
-                ns_string!("n"),
-            )
-        };
-        unsafe { new_window_item.setTarget(Some(&handler)) };
-        menu.addItem(&new_window_item);
-        menu.addItem(&NSMenuItem::separatorItem(mtm));
-
         let quit_item = unsafe {
             NSMenuItem::initWithTitle_action_keyEquivalent(
                 NSMenuItem::alloc(mtm),
@@ -700,7 +628,7 @@ mod macos {
             // Only touch the menu structure when the session set changed, so
             // an open menu is not visually disturbed every second.
             if *last_sessions.borrow() != sessions {
-                rebuild_session_items(&menu, &handler, mtm, &sessions);
+                rebuild_session_items(&menu, mtm, &sessions);
                 *last_sessions.borrow_mut() = sessions;
             }
         };
@@ -727,7 +655,7 @@ mod macos {
             ns_string!("terminal.fill"),
             Some(ns_string!("jcode sessions")),
         )?;
-        let palette = sel!(configurationWithPaletteColors:);
+        let palette = objc2::sel!(configurationWithPaletteColors:);
         if streaming
             && objc2::class!(NSImageSymbolConfiguration)
                 .metaclass()
@@ -753,12 +681,7 @@ mod macos {
 
     /// Replace the dynamic session rows between the summary header (index 0)
     /// and the fixed tail with one clickable row per running session.
-    fn rebuild_session_items(
-        menu: &NSMenu,
-        handler: &MenuHandler,
-        mtm: MainThreadMarker,
-        sessions: &[SessionPresence],
-    ) {
+    fn rebuild_session_items(menu: &NSMenu, mtm: MainThreadMarker, sessions: &[SessionPresence]) {
         while menu.numberOfItems() > 1 + MENU_TAIL_ITEMS {
             menu.removeItemAtIndex(1);
         }
@@ -770,23 +693,9 @@ mod macos {
         }
         for presence in sessions {
             let title = format_session_menu_item_title(&presence.session_id, presence.streaming);
-            let item = unsafe {
-                NSMenuItem::initWithTitle_action_keyEquivalent(
-                    NSMenuItem::alloc(mtm),
-                    &NSString::from_str(&title),
-                    Some(sel!(openSession:)),
-                    ns_string!(""),
-                )
-            };
-            let target: &AnyObject = handler;
-            unsafe {
-                item.setTarget(Some(target));
-                item.setRepresentedObject(Some(&NSString::from_str(&presence.session_id)));
-            }
-            item.setToolTip(Some(&NSString::from_str(&format!(
-                "Open {} in a new terminal window",
-                presence.session_id
-            ))));
+            let item = NSMenuItem::new(mtm);
+            item.setTitle(&NSString::from_str(&title));
+            item.setEnabled(false);
             menu.insertItem_atIndex(&item, index);
             index += 1;
         }

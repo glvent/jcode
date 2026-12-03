@@ -139,7 +139,7 @@ pub const MISSION_CONTINUATION_TEMPLATE: &str = include_str!("prompt/mission_con
 const SELFDEV_MODE_PROMPT: &str = include_str!("prompt/selfdev_mode.txt");
 const SELFDEV_MAINTAINER_PROMPT: &str = include_str!("prompt/selfdev_maintainer_mode.txt");
 const DESKTOP_SELFDEV_MODE_PROMPT: &str = include_str!("prompt/desktop_selfdev_mode.txt");
-const SELFDEV_FOCUS_TUI_PROMPT: &str = include_str!("prompt/selfdev_focus_tui.txt");
+const SELFDEV_FOCUS_CLI_PROMPT: &str = include_str!("prompt/selfdev_focus_cli.txt");
 /// Split system prompt for efficient caching
 /// Static content is cached, dynamic content is not
 #[derive(Debug, Clone, Default)]
@@ -611,29 +611,29 @@ fn is_desktop_working_dir(working_dir: Option<&Path>) -> bool {
 /// Build self-dev tools prompt section (static version without dynamic socket path)
 #[cfg(test)]
 fn build_selfdev_prompt_static() -> String {
-    build_selfdev_prompt_static_for_context(SelfDevProductContext::Tui)
+    build_selfdev_prompt_static_for_context(SelfDevProductContext::Cli)
 }
 
 /// Build self-dev tools prompt section
 #[cfg(test)]
 fn build_selfdev_prompt() -> String {
-    build_selfdev_prompt_for_context(SelfDevProductContext::Tui)
+    build_selfdev_prompt_for_context(SelfDevProductContext::Cli)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SelfDevProductContext {
-    Tui,
+    Cli,
 }
 
 impl SelfDevProductContext {
     fn from_working_dir(working_dir: Option<&Path>) -> Self {
         let _ = working_dir;
-        Self::Tui
+        Self::Cli
     }
 
     fn prompt_block(self) -> &'static str {
         match self {
-            Self::Tui => SELFDEV_FOCUS_TUI_PROMPT,
+            Self::Cli => SELFDEV_FOCUS_CLI_PROMPT,
         }
     }
 }

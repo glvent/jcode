@@ -58,13 +58,13 @@ set -eu
 printf '%s\n' "$*" >> "$HOME/probes"
 if [ {fail_after_switch} = true ] && [ "$0" = "$HOME/opt/jcode" ]; then exit 96; fi
 case "$*" in
-  '--no-update --no-selfdev --version') echo 'jcode {version} (test)' ;;
-  '--no-update --no-selfdev cloud receive --help') exit 0 ;;
-  '--no-update --no-selfdev cloud cancel-return --help') exit 0 ;;
-  '--no-update --no-selfdev cloud replace-receive --help') exit 0 ;;
-  '--no-update --no-selfdev cloud group-protocol --help') exit 0 ;;
-  '--no-update --no-selfdev cloud credentials --help') {credentials} ;;
-  '--no-update --no-selfdev cloud router-credentials --help') {credentials} ;;
+  '--no-update --version') echo 'jcode {version} (test)' ;;
+  '--no-update cloud receive --help') exit 0 ;;
+  '--no-update cloud cancel-return --help') exit 0 ;;
+  '--no-update cloud replace-receive --help') exit 0 ;;
+  '--no-update cloud group-protocol --help') exit 0 ;;
+  '--no-update cloud credentials --help') {credentials} ;;
+  '--no-update cloud router-credentials --help') {credentials} ;;
   *) exit 95 ;;
 esac
 "#

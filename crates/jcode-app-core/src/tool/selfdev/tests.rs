@@ -331,7 +331,6 @@ fn schema_only_advertises_core_selfdev_fields() {
     assert!(!props.contains_key("prompt"));
     assert!(!props.contains_key("command"));
     assert!(!props.contains_key("release_notes"));
-    assert!(!props.contains_key("attach_to_discord"));
     assert!(!props.contains_key("notify"));
     assert!(!props.contains_key("wake"));
 
@@ -348,8 +347,6 @@ fn schema_only_advertises_core_selfdev_fields() {
         "reload",
         "reload-bridge",
         "status",
-        "screenshot",
-        "before-after",
     ] {
         assert!(actions.contains(&expected), "missing action {expected}");
     }
@@ -368,13 +365,12 @@ fn schema_only_advertises_core_selfdev_fields() {
         );
     }
 
-    // Maintainer mode adds release_notes, attach_to_discord, and logs.
+    // Maintainer mode adds release_notes and logs.
     let maintainer_schema = SelfDevTool::schema_for_mode(true, true);
     let maintainer_props = maintainer_schema["properties"]
         .as_object()
         .expect("maintainer schema should have properties");
     assert!(maintainer_props.contains_key("release_notes"));
-    assert!(maintainer_props.contains_key("attach_to_discord"));
     let maintainer_actions: Vec<&str> = maintainer_schema["properties"]["action"]["enum"]
         .as_array()
         .expect("maintainer action enum")
@@ -613,7 +609,7 @@ async fn selfdev_only_actions_require_selfdev_session() {
     session.save().expect("save session");
 
     let tool = SelfDevTool::new();
-    for action in ["logs", "screenshot", "before-after", "build-reload"] {
+    for action in ["logs", "build-reload"] {
         let ctx = create_test_context(&session.id, session.working_dir.clone().map(Into::into));
         let output = tool
             .execute(json!({"action": action}), ctx)

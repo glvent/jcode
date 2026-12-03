@@ -2,7 +2,7 @@
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
-use std::io::{Read, Write};
+use std::io::Write;
 use std::net::ToSocketAddrs;
 use std::path::{Path, PathBuf};
 use std::process::{Command as ProcessCommand, Stdio};
@@ -12,9 +12,10 @@ use crate::{browser, gateway, memory, session, storage};
 mod ambient;
 
 mod menubar;
+mod permissions;
 mod provider_setup;
 mod report_info;
-mod restart;
+pub use permissions::run_permissions;
 
 pub(crate) use super::auth_test::run_post_login_validation;
 #[cfg(test)]
@@ -25,14 +26,9 @@ pub(crate) use super::auth_test::{
 pub use super::auth_test::{
     run_auth_test_command, run_auth_test_context_audit_command, run_auth_test_coverage_command,
 };
+pub use ambient::{AmbientSubcommand, run_ambient_command};
 pub use menubar::{ensure_menubar_helper_running, run_menubar_command};
 pub(crate) use provider_setup::{ProviderAddOptions, run_provider_add_command};
-pub use restart::{
-    maybe_run_pending_restart_restore_on_startup, run_restart_clear_command,
-    run_restart_restore_command, run_restart_save_command, run_restart_status_command,
-};
-
-pub use ambient::{AmbientSubcommand, run_ambient_command};
 
 pub enum CloudSubcommand {
     Sessions(CloudSessionsSubcommand),
@@ -1393,54 +1389,10 @@ fn is_executable_file(path: &Path) -> bool {
     path.is_file()
 }
 
-pub async fn run_transcript_command(
-    text: Option<String>,
-    mode: crate::protocol::TranscriptMode,
-    session: Option<String>,
-) -> Result<()> {
-    let text = if let Some(text) = text {
-        text
-    } else {
-        let mut stdin = String::new();
-        std::io::stdin().read_to_string(&mut stdin)?;
-        let trimmed = stdin.trim_end_matches(['\r', '\n']);
-        if trimmed.is_empty() {
-            anyhow::bail!("Provide transcript text as an argument or pipe it via stdin")
-        }
-        trimmed.to_string()
-    };
-
-    // Focused-window lookup needs the user's compositor, so it happens here in
-    // the client rather than in the (possibly remote) server.
-    let session = session.or_else(|| {
-        jcode_voice::dictation::focused_jcode_session()
-            .ok()
-            .flatten()
-    });
-    let mut client = crate::server::Client::connect_debug().await?;
-    let request_id = client.send_transcript(&text, mode, session).await?;
-
-    loop {
-        match unwrap_turn_event(client.read_event().await?) {
-            crate::protocol::ServerEvent::Ack { id } if id == request_id => {}
-            crate::protocol::ServerEvent::Done { id } if id == request_id => return Ok(()),
-            crate::protocol::ServerEvent::Error { id, message, .. } if id == request_id => {
-                anyhow::bail!(message)
-            }
-            _ => {}
-        }
-    }
-}
-
 /// `jcode companion --no-*` flags. Each turns a feature off on top of the
 /// `[companion]` config. A flag can never turn on something config disables.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct CompanionFlags {
-    pub no_voice: bool,
-    pub no_voice_waveform: bool,
-    pub no_voice_notifications: bool,
-    pub no_jarvis_fn_key: bool,
-    pub no_jarvis_fn_launch: bool,
     pub no_open: bool,
     pub no_spawn_terminal: bool,
     pub no_lid: bool,
@@ -1449,11 +1401,6 @@ pub struct CompanionFlags {
 
 impl CompanionFlags {
     pub fn apply(self, options: &mut jcode_companion::CompanionOptions) {
-        options.voice &= !self.no_voice;
-        options.voice_waveform &= !self.no_voice_waveform;
-        options.voice_notifications &= !self.no_voice_notifications;
-        options.jarvis_fn_key &= !self.no_jarvis_fn_key;
-        options.jarvis_fn_launch &= !self.no_jarvis_fn_launch;
         options.open &= !self.no_open;
         options.spawn_terminal &= !self.no_spawn_terminal;
         options.lid &= !self.no_lid;
@@ -1488,7 +1435,8 @@ pub async fn run_dictate_command(type_output: bool) -> Result<()> {
     if type_output {
         jcode_voice::dictation::type_text(&run.text)
     } else {
-        run_transcript_command(Some(run.text), run.mode, None).await
+        println!("{}", run.text);
+        Ok(())
     }
 }
 
@@ -1519,7 +1467,6 @@ pub fn run_session_rename_command(
     }
 
     session.save()?;
-    crate::tui::session_picker::invalidate_session_list_cache();
 
     let output = SessionRenameOutput {
         session_id: session.id.clone(),

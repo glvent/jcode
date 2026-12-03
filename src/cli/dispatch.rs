@@ -7,23 +7,13 @@ use std::time::Instant;
 
 use super::args::{
     AmbientCommand, Args, AuthCommand, CloudCommand, CloudSessionsCommand, Command, MemoryCommand,
-    ModelCommand, ProviderCommand, RestartCommand, ServerCommand, SessionCommand,
-    TranscriptModeArg,
+    ModelCommand, ProviderCommand, ServerCommand, SessionCommand,
 };
-use crate::{
-    agent, auth, build, provider, provider_catalog, server, session, setup_hints, startup_profile,
-    tui,
-};
+use crate::{agent, build, provider_catalog, server, session};
 
-use super::{
-    account, acp, commands, debug, hot_exec, login, output, provider_init, selfdev, terminal,
-    tui_launch,
-};
+use super::{account, acp, commands, debug, hot_exec, login, output, provider_init, selfdev};
 use provider_init::ProviderChoice;
 
-#[path = "dispatch_debug_parent.rs"]
-mod debug_parent;
-use debug_parent::*;
 /// Optional configuration may be absent, but invalid Unicode is diagnostic.
 fn optional_env(key: &str) -> Option<String> {
     match std::env::var(key) {
@@ -37,12 +27,6 @@ fn optional_env(key: &str) -> Option<String> {
 }
 
 pub(crate) async fn run_main(mut args: Args) -> Result<()> {
-    arm_debug_client_parent_death_signal();
-    if args.ssh.is_some() {
-        // A remote session ID and working directory belong to the remote host.
-        // Do not run local resume lookup, provider bootstrap, or self-dev setup.
-        return super::ssh::run(args).await;
-    }
     // Import is a narrow stdin-only credential operation. Do not trigger config
     // migrations, provider discovery, or unrelated credential imports first.
     if let Some(Command::Auth(AuthCommand::Import { json, .. })) = &args.command {
@@ -56,12 +40,6 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
         };
         return super::mcp::run(action).await;
     }
-    // The standalone picker is the entire command, not a resume ID lookup.
-    // In particular, cancelling it must not continue into provider/agent startup
-    // with an empty session ID.
-    if args.resume.as_deref() == Some("") {
-        return tui_launch::list_sessions();
-    }
     resolve_resume_arg(&mut args)?;
 
     // One-time config migration: users whose config.toml still carries the old
@@ -69,10 +47,6 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
     // current `inline` default. Cheap (single file read, marker-gated), and it
     // must run before the config cache is first populated.
     crate::config::Config::migrate_legacy_swarm_spawn_mode_once();
-    // One-time config migration: force idle_animation off for all existing
-    // users; anyone re-enabling it afterwards keeps their choice.
-    crate::config::Config::migrate_idle_animation_off_once();
-
     if let Some(profile_name) = args
         .provider_profile
         .as_deref()
@@ -112,7 +86,7 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
                 .or_else(|| optional_env(crate::serverless_client::SERVERLESS_URL_ENV))
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or_else(|| crate::serverless_client::DEFAULT_SERVERLESS_URL.to_string());
-            let _ex = crate::serverless_client::bootstrap_serverless_tui_env(
+            let _ex = crate::serverless_client::bootstrap_serverless_env(
                 &gateway_url,
                 args.provider.as_arg_value(),
             )
@@ -170,9 +144,6 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
                 args.tool_profile.is_some(),
             )
             .await?;
-        }
-        Some(Command::Connect) => {
-            tui_launch::run_client().await?;
         }
         #[cfg(unix)]
         Some(Command::ApiBridge { api_socket, stdio }) => {
@@ -450,7 +421,7 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
         }
         Some(Command::Telemetry(action)) => super::telemetry::run(action)?,
         Some(Command::SelfDev { build }) => {
-            selfdev::run_self_dev(build, args.resume).await?;
+            selfdev::run_self_dev(build)?;
         }
         Some(Command::Debug {
             command,
@@ -545,22 +516,10 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
             commands::run_pair_command(list, revoke)?;
         }
         Some(Command::Permissions) => {
-            tui::permissions::run_permissions()?;
-        }
-        Some(Command::Transcript {
-            text,
-            mode,
-            session,
-        }) => {
-            commands::run_transcript_command(text, map_transcript_mode(mode), session).await?;
+            commands::run_permissions()?;
         }
         Some(Command::Companion {
             status,
-            no_voice,
-            no_voice_waveform,
-            no_voice_notifications,
-            no_jarvis_fn_key,
-            no_jarvis_fn_launch,
             no_open,
             no_spawn_terminal,
             no_lid,
@@ -569,11 +528,6 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
             commands::run_companion_command(
                 status,
                 commands::CompanionFlags {
-                    no_voice,
-                    no_voice_waveform,
-                    no_voice_notifications,
-                    no_jarvis_fn_key,
-                    no_jarvis_fn_launch,
                     no_open,
                     no_spawn_terminal,
                     no_lid,
@@ -585,60 +539,8 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
         Some(Command::Dictate { r#type }) => {
             commands::run_dictate_command(r#type).await?;
         }
-        Some(Command::SetupHotkey {
-            listen_macos_hotkey,
-            notify_cli_launch,
-            listen_windows_hotkey,
-            uninstall,
-        }) => {
-            setup_hints::run_setup_hotkey(
-                listen_macos_hotkey,
-                listen_windows_hotkey,
-                uninstall,
-                notify_cli_launch.as_deref(),
-            )?;
-        }
-        Some(Command::SetupLauncher) => {
-            setup_hints::run_setup_launcher()?;
-        }
         Some(Command::Browser { action, browser }) => {
             commands::run_browser(&action, browser.as_deref()).await?;
-        }
-        Some(Command::Replay {
-            session,
-            swarm,
-            export,
-            speed,
-            timeline,
-            auto_edit,
-            video,
-            cols,
-            rows,
-            fps,
-            centered,
-            no_centered,
-        }) => {
-            let centered_override = if centered {
-                Some(true)
-            } else if no_centered {
-                Some(false)
-            } else {
-                None
-            };
-            tui_launch::run_replay_command(
-                &session,
-                swarm,
-                export,
-                auto_edit,
-                speed,
-                timeline.as_deref(),
-                video.as_deref(),
-                cols,
-                rows,
-                fps,
-                centered_override,
-            )
-            .await?;
         }
         Some(Command::Model(subcmd)) => match subcmd {
             ModelCommand::List { json, verbose } => {
@@ -735,18 +637,10 @@ pub(crate) async fn run_main(mut args: Args) -> Result<()> {
                 .await?;
             }
         }
-        Some(Command::Restart { action }) => match action {
-            RestartCommand::Save { auto_restore } => {
-                commands::run_restart_save_command(auto_restore).await?
-            }
-            RestartCommand::Restore => commands::run_restart_restore_command()?,
-            RestartCommand::Status => commands::run_restart_status_command()?,
-            RestartCommand::Clear => commands::run_restart_clear_command()?,
-        },
         Some(Command::Menubar { once, json }) => {
             commands::run_menubar_command(once, json)?;
         }
-        None => run_default_command(args).await?,
+        None => unreachable!("handled before startup"),
     }
 
     Ok(())
@@ -847,217 +741,10 @@ fn auth_doctor_provider_arg<'a>(
 mod resume;
 use resume::resolve_resume_arg;
 #[cfg(test)]
-use resume::{ResumeResolutionFailureAction, resolve_resume_id, resume_resolution_failure_action};
+use resume::resolve_resume_id;
 
 mod subcommand_mapping;
 use subcommand_mapping::*;
-
-async fn run_default_command(args: Args) -> Result<()> {
-    startup_profile::mark("run_main_none_branch");
-    // The TUI's first frame reads the auth snapshot (welcome/onboarding gate).
-    // Probe it now on a side thread so it overlaps the setup work below.
-    crate::auth::AuthStatus::prewarm_fast_in_background();
-
-    let explicit_provider_or_model = args.provider != ProviderChoice::Auto
-        || args.model.is_some()
-        || args.provider_profile.is_some();
-    let explicit_tool_options = args.tool_profile.is_some()
-        || args.tools.is_some()
-        || args.disabled_tools.is_some()
-        || args.disable_base_tools;
-    if args.resume.is_none()
-        && !explicit_provider_or_model
-        && !explicit_tool_options
-        && commands::maybe_run_pending_restart_restore_on_startup().await?
-    {
-        return Ok(());
-    }
-
-    let startup_hints = if args.fresh_spawn {
-        None
-    } else {
-        // One-time: bake per-repo launch hotkeys from session history into config,
-        // then reinstall so the new chords take effect. Scanning session history
-        // can take a few hundred ms, so run it on a detached thread to keep it off
-        // the first-frame critical path. It is gated by an `imported` flag, so it
-        // does real work at most once and no-ops on every later launch.
-        if std::io::IsTerminal::is_terminal(&std::io::stdin())
-            && let Err(error) = std::thread::Builder::new()
-                .name("launch-hotkey-bake".to_string())
-                .spawn(|| {
-                    if crate::config::Config::bake_launch_hotkeys_once() {
-                        setup_hints::reinstall_launch_hotkeys_after_config_change();
-                    }
-                })
-        {
-            crate::logging::warn(&format!("Cannot start launch-hotkey migration: {error}"));
-        }
-
-        // Prefer existing setup hints (alignment/welcome/terminal nudges); only
-        // surface the keybinding-conflict heads-up when nothing else is queued,
-        // so we never clobber an early-launch tip. The conflict hint is
-        // self-debouncing (shown once per distinct conflict set).
-        setup_hints::maybe_show_setup_hints()
-            .or_else(|| {
-                setup_hints::maybe_show_keymap_conflict_hint(&crate::config::config().keybindings)
-            })
-            .or_else(setup_hints::maybe_show_glyph_safe_notice)
-    };
-    startup_profile::mark("setup_hints");
-
-    // Best-effort: make sure the macOS menu bar session-count indicator is
-    // running so it shows up automatically for every macOS user.
-    commands::ensure_menubar_helper_running();
-
-    if args.resume.is_none() {
-        terminal::show_crash_resume_hint();
-    }
-    startup_profile::mark("crash_resume_hint");
-
-    let cwd = std::env::current_dir()?;
-    let in_jcode_repo = build::is_jcode_repo(&cwd);
-    startup_profile::mark("is_jcode_repo");
-    let already_in_selfdev = crate::cli::selfdev::client_selfdev_requested();
-
-    // Record where this interactive launch happened so the system-wide launch
-    // hotkeys can reopen jcode in the last project directory (Cmd+') and the
-    // last jcode repo for self-dev (Cmd+Shift+'). Best-effort; ignored unless a
-    // real TTY and not a fresh-spawn re-entry.
-    if !args.fresh_spawn && std::io::IsTerminal::is_terminal(&std::io::stdin()) {
-        let repo_dir = build::get_repo_dir();
-        setup_hints::record_launch_dirs(&cwd, repo_dir.as_deref());
-    }
-
-    if in_jcode_repo && !already_in_selfdev && !args.no_selfdev {
-        output::stderr_info("📍 Detected jcode repository - enabling self-dev mode");
-        output::stderr_info("   Using shared server with self-dev session mode");
-        output::stderr_info("   (use --no-selfdev to disable auto-detection)");
-        output::stderr_blank_line();
-
-        crate::env::set_var(selfdev::CLIENT_SELFDEV_ENV, "1");
-        crate::cli::proctitle::set_initial_title(&args);
-    }
-
-    startup_profile::mark("client_mode_start");
-    // The terminal background (OSC 11) query is a blocking round trip that used
-    // to sit directly in front of TUI init. Start it here so it overlaps the
-    // server check/spawn below. Safe only because nothing has entered raw mode
-    // or started reading stdin yet, and it is skipped for exec handoffs where
-    // the inherited terminal is already live.
-    if std::env::var_os("JCODE_RESUMING").is_none() {
-        crate::tui::theme_detect::prewarm_theme_mode();
-    }
-    let mut server_running = if args.fresh_spawn {
-        true
-    } else {
-        server_is_running().await
-    };
-    startup_profile::mark("server_check");
-
-    if !server_running {
-        server_running = wait_for_existing_reload_server("client startup").await;
-    }
-
-    if !server_running && std::env::var("JCODE_RESUMING").is_ok() {
-        server_running = wait_for_resuming_server(
-            "client startup without reload marker",
-            std::time::Duration::from_secs(5),
-        )
-        .await;
-    }
-
-    let initial_model_spec = if server_running {
-        client_initial_model_spec(
-            &args.provider,
-            args.model.as_deref(),
-            args.provider_profile.as_deref(),
-        )
-    } else {
-        None
-    };
-
-    if server_running && explicit_provider_or_model && initial_model_spec.is_none() {
-        output::stderr_info(
-            "Server already running; provider-only flags without --model only apply when starting a new server.",
-        );
-        output::stderr_info(format!(
-            "Current server settings control `/model`. Pass `--model <id>` or restart server to apply: --provider {}",
-            args.provider.as_arg_value(),
-        ));
-    }
-
-    if server_running && explicit_tool_options {
-        output::stderr_info(
-            "Server already running; tool flags only apply when starting a new server. Restart server or edit [tools] in config.toml to change the active toolset.",
-        );
-    }
-
-    if !server_running {
-        // No live server and no in-flight reload/resume. If a dead socket was
-        // left behind by a crashed or upgraded daemon, reap it now so the spawn
-        // below binds cleanly instead of wedging the client in a connect-retry
-        // loop against a stale socket (issues #277/#291). This only removes a
-        // socket that has no live listener AND whose daemon lock is free, so it
-        // can never disturb a running server.
-        if server::reap_stale_socket_if_dead(&server::socket_path()).await {
-            output::stderr_info("Removed a stale jcode socket from a previous server.");
-        }
-        // Dead servers leave their registry entries behind, the Windows analog
-        // of a stale socket file (issue #1887). Prune them before the spawn so
-        // this cannot race the new server's own registration.
-        if let Ok(mut registry) = crate::registry::ServerRegistry::load().await
-            && let Err(error) = registry.cleanup_stale().await
-        {
-            crate::logging::warn(&format!(
-                "Cannot clean stale server registry entries: {error}"
-            ));
-        }
-
-        maybe_prompt_server_bootstrap_login(&args.provider).await?;
-        spawn_server(
-            &args.provider,
-            args.model.as_deref(),
-            args.provider_profile.as_deref(),
-        )
-        .await?;
-    }
-
-    startup_profile::mark("pre_tui_client");
-    if std::env::var("JCODE_RESUMING").is_err() && server_running {
-        output::stderr_info("Connecting to server...");
-    }
-    tui_launch::run_tui_client(tui_launch::TuiLaunchOptions {
-        resume_session: args.resume,
-        startup_hints,
-        server_spawning: !server_running,
-        fresh_spawn: args.fresh_spawn,
-        remote_working_dir: args.remote_working_dir,
-        onboarding_sim: args.onboarding_sim,
-        update_sim: args.update_sim,
-        initial_model_spec,
-    })
-    .await?;
-
-    Ok(())
-}
-
-fn client_initial_model_spec(
-    provider: &ProviderChoice,
-    model: Option<&str>,
-    provider_profile: Option<&str>,
-) -> Option<String> {
-    let model = model.map(str::trim).filter(|m| !m.is_empty())?;
-    if model.contains(':') {
-        return Some(model.to_string());
-    }
-    if let Some(profile) = provider_profile.map(str::trim).filter(|p| !p.is_empty()) {
-        return Some(format!("{profile}:{model}"));
-    }
-    if *provider != ProviderChoice::Auto {
-        return Some(format!("{}:{model}", provider.as_arg_value()));
-    }
-    Some(model.to_string())
-}
 
 fn print_provider_test_coverage_report(report: &str, colorize: bool) {
     if colorize {
@@ -1073,16 +760,13 @@ fn print_provider_test_coverage_report(report: &str, colorize: bool) {
 mod server_lifecycle;
 #[cfg(test)]
 use server_lifecycle::{
-    ServerLifetime, serve_subcommand_args, server_is_running_at,
-    should_detect_cli_bootstrap_credentials, wait_for_reloading_server,
-};
-pub(crate) use server_lifecycle::{
-    maybe_prompt_server_bootstrap_login, server_is_running, spawn_server, wait_for_resuming_server,
+    ServerLifetime, serve_subcommand_args, server_is_running_at, wait_for_existing_reload_server,
+    wait_for_reloading_server,
 };
 use server_lifecycle::{
     register_on_demand_server_spawner_for_run, run_server_keepalive, spawn_server_with_executable,
-    wait_for_existing_reload_server,
 };
+pub(crate) use server_lifecycle::{server_is_running, spawn_server};
 #[cfg(all(test, unix))]
 use server_lifecycle::{spawn_lock_path, try_acquire_spawn_lock};
 

@@ -831,7 +831,6 @@ fn remove_prepared_takeover_session(session_id: &str) {
     for path in [snapshot, journal, backup] {
         let _ = std::fs::remove_file(path);
     }
-    crate::session_list_cache::invalidate();
 }
 
 /// Explicitly hand a currently-running Claude Code session over to Jcode.
@@ -891,7 +890,6 @@ fn take_over_live_claude_session_with_timeout(
     };
 
     if stop_outcome == crate::claude_live::StopLiveClaudeOutcome::ExitUnconfirmed {
-        crate::session_list_cache::invalidate();
         anyhow::bail!(
             "Claude Code process {} was asked to exit, but its exit was not confirmed; prepared Jcode session {} was preserved and can be resumed",
             live.pid,
@@ -918,7 +916,6 @@ fn take_over_live_claude_session_with_timeout(
         }
     }
     if let Some(err) = final_refresh_error {
-        crate::session_list_cache::invalidate();
         return Err(err).with_context(|| {
             format!(
                 "Claude Code exited, but its final transcript could not be refreshed; prepared Jcode session {takeover_id} was preserved"
@@ -930,7 +927,6 @@ fn take_over_live_claude_session_with_timeout(
         "Claude takeover complete: source_session={session_id} source_pid={} jcode_session={takeover_id}",
         live.pid
     ));
-    crate::session_list_cache::invalidate();
     Ok(ResumeTarget::JcodeSession {
         session_id: takeover_id,
     })
