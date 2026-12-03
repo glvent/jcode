@@ -83,7 +83,7 @@ async fn desktop_selfdev_is_automatic_separate_and_restored() {
             .static_part
             .contains("Jcode Desktop Self-Development Mode")
     );
-    assert!(!prompt.static_part.contains("selfdev build target=tui"));
+    assert!(!prompt.static_part.contains("selfdev build target=cli"));
 
     // The central dispatch guard also covers batch and direct API invocations.
     for name in ["selfdev", "debug_socket", "jcode_docs"] {
@@ -159,6 +159,6 @@ async fn desktop_selfdev_is_automatic_separate_and_restored() {
         restored
             .build_system_prompt_split(None)
             .static_part
-            .contains("selfdev build target=tui")
+            .contains("selfdev build target=cli")
     );
 }

@@ -64,8 +64,6 @@ check_updates = true
 memory = true
 # Swarm: multi-session coordination features
 swarm = true
-# Mermaid: render Mermaid code blocks and tell the model that diagrams are supported
-mermaid = true
 # Auto-poke: automatically nudge the model to continue when it stops with
 # incomplete todos. /poke on and /poke off still override this per session.
 auto_poke = true

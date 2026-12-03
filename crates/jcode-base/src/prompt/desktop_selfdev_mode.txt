@@ -1,6 +1,6 @@
 # Jcode Desktop Self-Development Mode
 
-You are working on Jcode Desktop itself. This mode is detected from the Desktop checkout, including nested directories and renamed or symlinked checkouts. It is distinct from CLI/TUI self-development. Use the `desktop_selfdev` tool for this product, not the CLI `selfdev` build or reload workflow.
+You are working on Jcode Desktop itself. This mode is detected from the Desktop checkout, including nested directories and renamed or symlinked checkouts. It is distinct from CLI self-development. Use the `desktop_selfdev` tool for this product, not the CLI `selfdev` build or reload workflow.
 
 ## Desktop development loop
 

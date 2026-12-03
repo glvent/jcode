@@ -114,11 +114,11 @@ fn isolated_preflight_and_parallel_preparation_regressions() {
         executable(
             &root.path().join("remote ' binary"),
             r#"#!/bin/sh
-if [ "$3" = --version ]; then echo 'jcode v0.0.0-test'; exit 0; fi
+if [ "$2" = --version ]; then echo 'jcode v0.0.0-test'; exit 0; fi
 printf '%s\n' "$*" >> "$JCODE_CLOUD_LATENCY_TEST_ROOT/probes"
 case "$JCODE_CLOUD_LATENCY_TEST_MODE" in
   *failure)
-    if [ "$4" = credentials ]; then
+    if [ "$3" = credentials ]; then
       echo 'unrecognized subcommand credentials' >&2
       exit 9
     fi
