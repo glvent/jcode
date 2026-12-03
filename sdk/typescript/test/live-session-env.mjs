@@ -1,6 +1,6 @@
 /**
  * Isolated end-to-end regression for #2049, with no model requests.
- * Run after building the SDK and TUI: node test/live-session-env.mjs
+ * Run after building the SDK and CLI: node test/live-session-env.mjs
  * JCODE_BIN can select a different binary. The shared daemon is never touched.
  */
 import { spawn } from "node:child_process";

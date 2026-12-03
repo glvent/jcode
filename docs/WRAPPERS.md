@@ -12,7 +12,6 @@ jcode --quiet --no-update ...
 
 - `--quiet` suppresses non-error CLI/status chatter
 - `--no-update` avoids update-check noise/work
-- `--no-selfdev` avoids repository auto-detection changing runtime behavior
 
 ## Discover available models
 
