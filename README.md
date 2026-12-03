@@ -20,3 +20,5 @@ Running `jcode` without a command prints help. Use `run --json` for a single str
 A single `run` executes its agent in process. Tools that need daemon coordination can use the selected socket. The ACP adapter and the SDK bridge use the daemon for sessions and turns.
 
 See the [harness API](docs/HARNESS.md), [Rust SDK](crates/jcode-sdk), and [TypeScript SDK](sdk/typescript).
+
+The [fork cleanup decisions](docs/fork-cleanup.md) document retired upstream services, preserved client contracts, and optional features under review.

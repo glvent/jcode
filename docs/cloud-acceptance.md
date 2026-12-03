@@ -93,6 +93,15 @@ python3 tests/test_cloud_credentials.py /absolute/path/to/jcode \
 `--timeout` defaults to 240 seconds per CLI, agent or credential stage. If a run is externally killed, inspect the last saved evidence rather than assuming a complete
 report or successful cleanup.
 
+## Readiness during transfer
+
+A normal or debug socket ping must succeed during exclusive transfer admission without creating a session or taking the runtime activity reservation. The actual-socket test `readiness_probes_do_not_contend_with_group_transfer_admission` covers this race. For an intermittent busy rejection, run the focused acceptance layers and inspect both daemon logs for the first rejection:
+
+```sh
+python3 scripts/test_cloud_acceptance.py --binary /absolute/path/to/jcode \
+  --layers group tui --scenario midturn_auto_poke --repeat 4
+```
+
 ## CI and evidence
 
 `.github/workflows/cloud-acceptance.yml` runs daily at 09:23 UTC, on manual dispatch,
