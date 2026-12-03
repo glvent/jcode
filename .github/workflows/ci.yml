@@ -266,7 +266,8 @@ jobs:
 
       - name: Verify cloud artifact preparation on Linux
         if: runner.os == 'Linux'
-        run: cargo test --locked --target ${{ matrix.target }} -p jcode --lib cli::cloud_managed::upgrade_tests::shell::
+        run: |
+          cargo test --locked --target ${{ matrix.target }} -p jcode --lib cli::cloud_managed::upgrade_tests::shell::
 
       - name: Run deterministic retention-readiness cohort
         shell: bash
