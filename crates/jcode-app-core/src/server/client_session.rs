@@ -211,6 +211,7 @@ pub(super) async fn handle_clear_session(
         });
         return Arc::clone(agent);
     }
+    crate::tool::sdk::release_connection(client_connection_id);
     crate::session_env::inherit_session_env(client_session_id, &new_id);
     // Detach only this connection. Other viewers keep the canonical source,
     // its event senders, credentials, shutdown signal, and swarm membership.
@@ -1365,6 +1366,9 @@ pub(super) async fn handle_resume_session(
         ));
 
         if old_session_id != session_id {
+            // Callback dispatch and release share the SDK state lock. Release
+            // before publishing the new attachment or acknowledging the switch.
+            crate::tool::sdk::release_connection(client_connection_id);
             cleanup_detached_source_session_if_unused(
                 &old_session_id,
                 client_connection_id,
@@ -1748,6 +1752,9 @@ pub(super) async fn handle_resume_session(
             };
 
             resume_guard.publish(Arc::clone(agent)).await?;
+            if old_session_id != session_id {
+                crate::tool::sdk::release_connection(client_connection_id);
+            }
             lap("sessions");
             crate::runtime_memory_log::emit_event(
                 crate::runtime_memory_log::RuntimeMemoryLogEvent::new(

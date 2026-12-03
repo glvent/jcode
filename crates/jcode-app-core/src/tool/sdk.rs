@@ -26,34 +26,38 @@ static NEXT_CALL: AtomicU64 = AtomicU64::new(1);
 pub(crate) struct ConnectionGuard(pub String);
 impl Drop for ConnectionGuard {
     fn drop(&mut self) {
-        crate::screen_context::remove_owner(&self.0);
-        let mut state = STATE.write().unwrap_or_else(|e| e.into_inner());
-        // Instructions are authorized only while their client is attached.
-        // Tool restrictions below remain fail-closed after disconnection.
-        for overlay in state.overlays.values_mut().filter(|o| o.owner == self.0) {
-            overlay.config.system_prompt_append = None;
-        }
-        // Prompt-only overlays and temporary bridges have no built-in override
-        // to protect after disconnect. Keeping them would permanently block
-        // reload if their grant expires before reconnect. `all` intentionally
-        // includes the empty custom-tool list of a prompt-only overlay.
-        state.overlays.retain(|_, overlay| {
-            !(overlay.owner == self.0
-                && overlay.config.enabled.is_none()
-                && overlay.config.disabled.is_empty()
-                && overlay.config.custom.iter().all(|tool| {
-                    matches!(
-                        tool.name.as_str(),
-                        "cloud_environment" | "speak" | "screen_context"
-                    )
-                }))
-        });
-        for overlay in state.overlays.values_mut().filter(|o| o.owner == self.0) {
-            // Retain definitions and denies, but never fall back to a built-in override.
-            overlay.sender = None;
-        }
-        state.pending.retain(|_, pending| pending.owner != self.0);
+        release_connection(&self.0);
     }
+}
+
+pub(crate) fn release_connection(owner: &str) {
+    crate::screen_context::remove_owner(owner);
+    let mut state = STATE.write().unwrap_or_else(|e| e.into_inner());
+    // Instructions are authorized only while their client is attached.
+    // Tool restrictions below remain fail-closed after disconnection.
+    for overlay in state.overlays.values_mut().filter(|o| o.owner == owner) {
+        overlay.config.system_prompt_append = None;
+    }
+    // Prompt-only overlays and temporary bridges have no built-in override
+    // to protect after disconnect. Keeping them would permanently block
+    // reload if their grant expires before reconnect. `all` intentionally
+    // includes the empty custom-tool list of a prompt-only overlay.
+    state.overlays.retain(|_, overlay| {
+        !(overlay.owner == owner
+            && overlay.config.enabled.is_none()
+            && overlay.config.disabled.is_empty()
+            && overlay.config.custom.iter().all(|tool| {
+                matches!(
+                    tool.name.as_str(),
+                    "cloud_environment" | "speak" | "screen_context"
+                )
+            }))
+    });
+    for overlay in state.overlays.values_mut().filter(|o| o.owner == owner) {
+        // Retain definitions and denies, but never fall back to a built-in override.
+        overlay.sender = None;
+    }
+    state.pending.retain(|_, pending| pending.owner != owner);
 }
 
 pub(crate) fn remove_session(session: &str) {
