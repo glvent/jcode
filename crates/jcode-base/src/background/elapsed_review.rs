@@ -73,7 +73,7 @@ mod tests {
 }
 
 async fn bounded_tail(path: &std::path::Path) -> String {
-    let Ok(mut file) = File::open(path).await else {
+    let Ok(mut file) = fs::File::open(path).await else {
         return String::new();
     };
     let Ok(meta) = file.metadata().await else {

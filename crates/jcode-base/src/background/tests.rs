@@ -126,12 +126,19 @@ async fn adopted_task_output_exists_while_running_and_is_replaced_on_completion(
     assert!(info.output_file.is_file());
     assert_eq!(manager.output(&info.task_id).await.as_deref(), Some(""));
 
+    // A poller that opened the running snapshot keeps a complete document
+    // while completion publishes the next snapshot at the same path.
+    let running_status = std::fs::File::open(&info.status_file)?;
     finish_tx.send(()).unwrap();
     let finished = manager
         .wait(&info.task_id, Duration::from_secs(5), false)
         .await
         .expect("adopted task should exist");
     assert_eq!(finished.task.status, BackgroundTaskStatus::Completed);
+    assert_eq!(
+        serde_json::from_reader::<_, TaskStatusFile>(running_status)?.status,
+        BackgroundTaskStatus::Running
+    );
     assert_eq!(
         manager.output(&info.task_id).await.as_deref(),
         Some("complete output\n")
