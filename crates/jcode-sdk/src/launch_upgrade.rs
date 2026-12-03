@@ -2,6 +2,7 @@
 use super::Progress;
 use serde_json::{Value, json};
 use std::io::{self, Read, Write};
+use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -24,12 +25,30 @@ fn connect(path: &Path, timeout: Duration) -> io::Result<UnixStream> {
 
 fn read_frame(stream: &mut UnixStream, deadline: Instant) -> io::Result<Option<Value>> {
     let mut bytes = Vec::new();
+    let mut descriptor = libc::pollfd {
+        fd: stream.as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    };
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
             return Err(io::ErrorKind::TimedOut.into());
         }
-        stream.set_read_timeout(Some(left))?;
+        // A daemon may close immediately after writing its response. macOS
+        // rejects new socket timeouts after close, even with bytes left to read.
+        let wait_ms = left.as_nanos().div_ceil(1_000_000).min(i32::MAX as u128) as i32;
+        let ready = unsafe { libc::poll(&mut descriptor, 1, wait_ms) };
+        if ready == 0 {
+            continue;
+        }
+        if ready < 0 {
+            let error = io::Error::last_os_error();
+            if error.kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            return Err(error);
+        }
         let mut byte = [0];
         if stream.read(&mut byte)? == 0 {
             return Ok(None);
