@@ -1728,9 +1728,7 @@ pub(super) async fn handle_resume_session(
                         context_window: Some(guard.provider_context_window() as u64),
                         error: None,
                         resolved_credential: guard.active_resolved_credential(),
-                        provider_oauth_email: super::provider_oauth_email(
-                            guard.provider_handle().as_ref(),
-                        ),
+                        provider_oauth_email: None,
                         reasoning_effort: guard.provider_reasoning_effort(),
                         provider_oauth_account_label: guard
                             .provider_handle()

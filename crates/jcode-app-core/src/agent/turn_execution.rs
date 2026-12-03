@@ -230,7 +230,6 @@ impl Agent {
             self.append_turn_system_reminder(&reminder)?;
             self.emit_context_messages_since(reminder_start, &event_tx);
         }
-        crate::telemetry::record_turn();
         let turn_started_at = Instant::now();
         let start_message_index = self.message_count();
         self.fire_turn_start_hook("chat");

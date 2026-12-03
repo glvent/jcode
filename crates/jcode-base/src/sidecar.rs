@@ -357,24 +357,10 @@ impl Sidecar {
         let provider = self.provider.as_ref().context(
             "No active provider registered for sidecar; memory features require a logged-in provider",
         )?;
-        let (text, usage) = provider
+        let (text, _) = provider
             .complete_simple_with_usage(user_message, system)
             .await
-            .inspect_err(|error| {
-                crate::telemetry::record_simple_completion_failure_usage(
-                    None,
-                    crate::telemetry::UsageSource::Sidecar,
-                    error,
-                );
-            })
             .context("Sidecar completion via active provider failed")?;
-        crate::telemetry::record_simple_completion_usage(
-            None,
-            provider.name(),
-            &provider.model(),
-            crate::telemetry::UsageSource::Sidecar,
-            usage,
-        );
         Ok(text)
     }
 
@@ -546,7 +532,7 @@ impl Sidecar {
         }
 
         if is_chatgpt_mode {
-            collect_openai_sse_text(response, model)
+            collect_openai_sse_text(response)
                 .await
                 .map_err(OpenAiSidecarError::other)
         } else {
@@ -555,7 +541,6 @@ impl Sidecar {
                 .await
                 .context("Failed to parse OpenAI API response")
                 .map_err(OpenAiSidecarError::other)?;
-            record_openai_sidecar_usage(model, Some(&result), None);
             extract_openai_response_text(&result).map_err(OpenAiSidecarError::other)
         }
     }
@@ -632,7 +617,7 @@ impl Sidecar {
             .await
             .context("Failed to send request to Claude API")?;
 
-        Self::parse_claude_response(response, &self.model).await
+        Self::parse_claude_response(response).await
     }
 
     /// Direct API-key completion path (`x-api-key`).
@@ -670,11 +655,11 @@ impl Sidecar {
             .await
             .context("Failed to send request to Claude API")?;
 
-        Self::parse_claude_response(response, &self.model).await
+        Self::parse_claude_response(response).await
     }
 
     /// Shared response parsing for both Claude credential paths.
-    async fn parse_claude_response(response: reqwest::Response, model: &str) -> Result<String> {
+    async fn parse_claude_response(response: reqwest::Response) -> Result<String> {
         if !response.status().is_success() {
             let status = response.status();
             let error_text = response.text().await.unwrap_or_default();
@@ -690,22 +675,6 @@ impl Sidecar {
             .json()
             .await
             .context("Failed to parse Claude API response")?;
-
-        if let Some(usage) = result.usage.as_ref() {
-            crate::telemetry::record_provider_usage_with_model_attribution(
-                None,
-                "claude",
-                model,
-                jcode_provider_core::nonempty_response_model(result.model.as_deref()),
-                crate::telemetry::UsageSource::Sidecar,
-                crate::telemetry::ProviderUsage {
-                    input_tokens: usage.input_tokens,
-                    output_tokens: usage.output_tokens,
-                    cache_read_input_tokens: usage.cache_read_input_tokens,
-                    cache_creation_input_tokens: usage.cache_creation_input_tokens,
-                },
-            );
-        }
 
         let text = result
             .content
@@ -877,10 +846,8 @@ use response_helpers::{
     anthropic_sidecar_prefers_api_key, build_claude_api_key_system_param,
     build_claude_system_param, build_openai_request, classify_openai_model_unavailable,
     collect_openai_sse_text, extract_openai_response_text, is_anthropic_oauth_forbidden,
-    is_openai_model_unavailable, record_openai_sidecar_usage, resolve_openai_request_model,
+    is_openai_model_unavailable, resolve_openai_request_model,
 };
-#[cfg(test)]
-use response_helpers::{openai_sidecar_response_model, parse_openai_usage};
 enum OpenAiSidecarError {
     Api { status: StatusCode, body: String },
     Other(anyhow::Error),
@@ -918,8 +885,6 @@ struct SseEvent {
     kind: String,
     delta: Option<String>,
     error: Option<serde_json::Value>,
-    #[serde(default)]
-    response: Option<serde_json::Value>,
 }
 
 // Claude API types
@@ -954,9 +919,7 @@ struct ClaudeApiSystemBlock<'a> {
 
 #[derive(Deserialize)]
 struct ClaudeMessagesResponse {
-    model: Option<String>,
     content: Vec<ClaudeContentBlock>,
-    usage: Option<ClaudeUsage>,
 }
 
 #[derive(Deserialize)]
@@ -966,18 +929,6 @@ enum ClaudeContentBlock {
     Text { text: String },
     #[serde(other)]
     Other,
-}
-
-#[derive(Deserialize)]
-struct ClaudeUsage {
-    #[serde(default)]
-    input_tokens: u64,
-    #[serde(default)]
-    output_tokens: u64,
-    #[serde(default)]
-    cache_read_input_tokens: Option<u64>,
-    #[serde(default)]
-    cache_creation_input_tokens: Option<u64>,
 }
 
 #[cfg(test)]
@@ -1131,83 +1082,6 @@ mod tests {
                 }
             }
         }
-    }
-
-    #[test]
-    fn sidecar_model_metadata_never_infers_configured_identity() {
-        assert_eq!(
-            jcode_provider_core::nonempty_response_model(Some("served-snapshot")),
-            Some("served-snapshot")
-        );
-        assert_eq!(
-            jcode_provider_core::nonempty_response_model(Some(" served-snapshot ")),
-            Some("served-snapshot")
-        );
-        for reported in [None, Some(""), Some("  ")] {
-            assert_eq!(jcode_provider_core::nonempty_response_model(reported), None);
-        }
-        for (body, expected) in [
-            (
-                serde_json::json!({"model": " served-snapshot "}),
-                Some("served-snapshot"),
-            ),
-            (serde_json::json!({"model": " "}), None),
-            (serde_json::json!({"model": 42}), None),
-            (serde_json::json!({}), None),
-        ] {
-            assert_eq!(openai_sidecar_response_model(Some(&body)), expected);
-        }
-        assert_eq!(openai_sidecar_response_model(None), None);
-        let parsed: ClaudeMessagesResponse = serde_json::from_value(serde_json::json!({
-            "model": "claude-served-snapshot", "content": []
-        }))
-        .unwrap();
-        assert_eq!(parsed.model.as_deref(), Some("claude-served-snapshot"));
-    }
-
-    #[test]
-    fn parses_openai_responses_usage_with_cached_subset() {
-        let usage = serde_json::json!({
-            "input_tokens": 1200,
-            "input_tokens_details": {"cached_tokens": 900},
-            "output_tokens": 80,
-            "total_tokens": 1280
-        });
-        let parsed = parse_openai_usage(&usage).expect("usage parsed");
-        assert_eq!(parsed.input_tokens, 1200);
-        assert_eq!(parsed.output_tokens, 80);
-        assert_eq!(parsed.cache_read_input_tokens, Some(900));
-        assert_eq!(parsed.cache_creation_input_tokens, None);
-        assert!(parse_openai_usage(&serde_json::json!({})).is_none());
-    }
-
-    #[test]
-    fn sse_completed_event_exposes_response_usage() {
-        let data = r#"{"type":"response.completed","response":{"model":"served-snapshot","usage":{"input_tokens":10,"output_tokens":3}}}"#;
-        let event: SseEvent = serde_json::from_str(data).expect("sse event");
-        assert_eq!(
-            openai_sidecar_response_model(event.response.as_ref()),
-            Some("served-snapshot")
-        );
-        let usage = event
-            .response
-            .as_ref()
-            .and_then(|r| r.get("usage"))
-            .and_then(parse_openai_usage)
-            .expect("usage");
-        assert_eq!(usage.input_tokens, 10);
-        assert_eq!(usage.output_tokens, 3);
-    }
-
-    #[test]
-    fn claude_response_usage_includes_cache_buckets() {
-        let body = r#"{"content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":5,"output_tokens":2,"cache_read_input_tokens":400,"cache_creation_input_tokens":30}}"#;
-        let parsed: ClaudeMessagesResponse = serde_json::from_str(body).expect("claude response");
-        let usage = parsed.usage.expect("usage");
-        assert_eq!(usage.input_tokens, 5);
-        assert_eq!(usage.output_tokens, 2);
-        assert_eq!(usage.cache_read_input_tokens, Some(400));
-        assert_eq!(usage.cache_creation_input_tokens, Some(30));
     }
 
     struct EnvVarGuard {

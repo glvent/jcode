@@ -137,7 +137,7 @@ async fn failed_server_resume_keeps_original_concurrency_owner() -> Result<()> {
     let source = source.lock().await;
     assert_eq!(source.session_id(), source_id);
     assert!(
-        source.has_concurrency_tracking(),
+        source.is_session_committed(),
         "failed resume must not close the original logical owner"
     );
     Ok(())
@@ -163,7 +163,7 @@ async fn viewer_attach_reuses_live_owner_without_tracking_placeholder() -> Resul
             (placeholder_id.clone(), placeholder.clone()),
         ]),
     ));
-    assert!(!placeholder.lock().await.has_concurrency_tracking());
+    assert!(!placeholder.lock().await.is_session_committed());
     let attached = restore_for_concurrency_test(
         &live_id,
         &placeholder_id,
@@ -174,9 +174,9 @@ async fn viewer_attach_reuses_live_owner_without_tracking_placeholder() -> Resul
     )
     .await?;
     assert!(Arc::ptr_eq(&attached, &live));
-    assert!(live.lock().await.has_concurrency_tracking());
+    assert!(live.lock().await.is_session_committed());
     assert!(
-        !placeholder.lock().await.has_concurrency_tracking(),
+        !placeholder.lock().await.is_session_committed(),
         "a viewer placeholder must never publish a join"
     );
     Ok(())
@@ -238,13 +238,13 @@ async fn concurrent_cold_resumes_share_one_restored_runtime() -> Result<()> {
     ));
     assert!(!Arc::ptr_eq(&first_result, &first));
     assert!(!Arc::ptr_eq(&first_result, &second));
-    assert!(first_result.lock().await.has_concurrency_tracking());
+    assert!(first_result.lock().await.is_session_committed());
     let first = first.lock().await;
     let second = second.lock().await;
     assert_eq!(first.session_id(), first_id);
     assert_eq!(second.session_id(), second_id);
-    assert!(!first.has_concurrency_tracking());
-    assert!(!second.has_concurrency_tracking());
+    assert!(!first.is_session_committed());
+    assert!(!second.is_session_committed());
     Ok(())
 }
 
@@ -267,7 +267,7 @@ async fn same_session_reattach_preserves_runtime_owner() -> Result<()> {
     .expect("same-session reattach must not deadlock")?;
     assert!(Arc::ptr_eq(&attached, &agent));
     assert!(Arc::ptr_eq(sessions.read().await.get(&id).unwrap(), &agent));
-    assert!(agent.lock().await.has_concurrency_tracking());
+    assert!(agent.lock().await.is_session_committed());
     Ok(())
 }
 

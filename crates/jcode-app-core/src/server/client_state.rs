@@ -28,33 +28,6 @@ mod history_timing;
 use history_timing::Timing;
 pub(super) use history_timing::send_resume_todos;
 
-/// Do not probe any identity until telemetry is enabled. Only the provider
-/// may identify its effective OAuth credential. An API-key route must not expose the email
-/// of an unrelated saved subscription account.
-pub(crate) fn provider_oauth_email(
-    provider: &dyn Provider,
-) -> Option<crate::protocol::ProviderOAuthEmail> {
-    selected_provider_oauth_email(provider, crate::telemetry::is_enabled(), || {
-        provider.active_oauth_account_email()
-    })
-}
-
-fn selected_provider_oauth_email(
-    provider: &dyn Provider,
-    telemetry_enabled: bool,
-    resolve: impl FnOnce() -> Option<String>,
-) -> Option<crate::protocol::ProviderOAuthEmail> {
-    if !telemetry_enabled
-        || provider.active_resolved_credential()
-            == Some(jcode_provider_core::ResolvedCredential::ApiKey)
-    {
-        return None;
-    }
-    // The provider owns the effective credential snapshot, including unbound
-    // active OAuth and account failover. Never substitute a global login here.
-    resolve().map(crate::protocol::ProviderOAuthEmail::new)
-}
-
 fn optional_token_usage_totals(totals: TokenUsageTotals) -> Option<TokenUsageTotals> {
     (totals.messages_with_token_usage > 0).then_some(totals)
 }
@@ -230,7 +203,7 @@ async fn build_model_catalog(
                     .collect(),
             ),
             provider.reasoning_effort(),
-            provider_oauth_email(provider.as_ref()),
+            None,
             provider.serving_oauth_account_label(),
         )
     })
@@ -301,7 +274,7 @@ async fn build_model_catalog(
                         ),
                         provider.reasoning_effort(),
                         "fallback",
-                        provider_oauth_email(provider.as_ref()),
+                        None,
                         provider.serving_oauth_account_label(),
                     )
                 })
@@ -864,7 +837,7 @@ async fn send_history_from_persisted_session(
         status_detail: None,
         upstream_provider: None,
         resolved_credential: provider.active_resolved_credential(),
-        provider_oauth_email: provider_oauth_email(provider.as_ref()),
+        provider_oauth_email: None,
         provider_oauth_account_label: provider.serving_oauth_account_label(),
         reasoning_effort,
         // The transcript is persisted, but the tier is live provider state and
@@ -1048,7 +1021,7 @@ async fn send_history_with_guard(
             .map(str::to_string)
             .collect(),
     );
-    let provider_oauth_email = provider_oauth_email(agent_guard.provider_handle().as_ref());
+    let provider_oauth_email = None;
     let provider_oauth_account_label = agent_guard.provider_handle().serving_oauth_account_label();
     let inferred_interrupted = was_interrupted
         .is_none()

@@ -120,14 +120,7 @@ impl ExternalAuthReviewCandidate {
 }
 
 impl ExternalAuthReviewCandidate {
-    /// Coarse telemetry `(provider, method)` labels for the providers this
-    /// candidate activates on a successful import. Used by the onboarding flow
-    /// to record `auth_success` so auto-imported logins show up in the
-    /// activation funnel (they previously did not, because auto-import never
-    /// flows through the manual `pending_login` telemetry path).
-    ///
-    /// The method is reported as `"import"` so import-driven activation can be
-    /// distinguished from manual login in the funnel.
+    /// Imported provider and method labels used to select the active provider.
     pub fn telemetry_auth_labels(&self) -> Vec<(&'static str, &'static str)> {
         const METHOD: &str = "import";
         match &self.action {
@@ -141,7 +134,7 @@ impl ExternalAuthReviewCandidate {
                 auth::external::source_provider_labels(*source)
                     .into_iter()
                     .filter_map(|label| {
-                        telemetry_provider_id_for_label(label).map(|id| (id, METHOD))
+                        shared_import_provider_id_for_label(label).map(|id| (id, METHOD))
                     })
                     .collect()
             }
@@ -150,9 +143,8 @@ impl ExternalAuthReviewCandidate {
 }
 
 /// Map a human-facing provider label (as produced by
-/// [`auth::external::source_provider_labels`]) to the canonical telemetry
-/// provider id used by the activation funnel.
-fn telemetry_provider_id_for_label(label: &str) -> Option<&'static str> {
+/// [`auth::external::source_provider_labels`]) to a provider ID eligible for shared credential activation.
+fn shared_import_provider_id_for_label(label: &str) -> Option<&'static str> {
     provider_id_for_label(label).filter(|id| *id != "cursor")
 }
 
@@ -173,7 +165,7 @@ fn provider_id_for_label(label: &str) -> Option<&'static str> {
 pub struct ExternalAuthAutoImportOutcome {
     pub imported: usize,
     pub messages: Vec<String>,
-    /// Coarse `(provider, method)` telemetry labels for each provider that was
+    /// Local `(provider, method)` labels for each provider that was
     /// successfully imported, so callers can record `auth_success` for the
     /// activation funnel. May contain more entries than `imported` when a
     /// single source carries multiple providers.
@@ -665,7 +657,7 @@ async fn validate_shared_external_import(
         match result {
             Ok(detail) => {
                 details.push(detail);
-                if let Some(id) = telemetry_provider_id_for_label(label) {
+                if let Some(id) = shared_import_provider_id_for_label(label) {
                     validated_labels.push((id, "import"));
                 }
             }

@@ -288,7 +288,7 @@ pub(crate) enum Command {
         json: bool,
     },
 
-    /// Inspect or change usage telemetry settings
+    /// Inspect telemetry availability
     #[command(subcommand)]
     Telemetry(TelemetryCommand),
 
@@ -537,9 +537,9 @@ pub(crate) enum TelemetryCommand {
         #[arg(long)]
         json: bool,
     },
-    /// Enable usage telemetry, including provider OAuth account emails
+    /// Compatibility command. This build permanently disables telemetry
     Enable,
-    /// Disable all telemetry persistently
+    /// Confirm telemetry is disabled
     Disable,
 }
 

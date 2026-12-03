@@ -22,7 +22,6 @@
     "crates/jcode-provider-antigravity-runtime/src/antigravity_tests.rs": 1241,
     "crates/jcode-provider-openrouter-runtime/src/openrouter_tests.rs": 3510,
     "crates/jcode-sdk/tests/client_behavior.rs": 1206,
-    "crates/jcode-telemetry-core/src/tests.rs": 1799,
     "src/cli/args/tests.rs": 1239,
     "src/cli/commands_tests.rs": 1737
   },

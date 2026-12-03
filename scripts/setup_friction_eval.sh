@@ -58,8 +58,7 @@ check() { # check <name> <expected-desc> <actual-desc> <condition-exit-status>
 }
 
 # ---------------------------------------------------------------------------
-# Sandbox: mocked release endpoint + tools, identical shape to
-# test_install_conversion.sh so both exercise the same installer code paths.
+# Sandbox for the installer and its release endpoint.
 # ---------------------------------------------------------------------------
 mkdir -p "$work/bin"
 
@@ -85,7 +84,6 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 case "$url" in
-  *telemetry.jcode.sh*) ;;
   *jcode.sh/releases/latest/version) printf 'v%s\n' "${EVAL_VERSION:-1.2.3}" ;;
   *jcode.sh/releases/v*/download-bases)
     printf 'https://github.com/1jehuang/jcode/releases/download/v%s\n' "${EVAL_VERSION:-1.2.3}"
@@ -136,7 +134,6 @@ run_install() {
   XDG_CONFIG_HOME="$home/.config" \
   JCODE_HOME="$home/.jcode" \
   JCODE_SKIP_SERVER_RELOAD=1 \
-  JCODE_NO_TELEMETRY=1 \
   bash "$install_sh" 2>&1
 }
 

@@ -8,7 +8,6 @@ fn invoke(args: &[&str]) -> Output {
         .env_clear()
         .env("HOME", root.path())
         .env("JCODE_HOME", root.path().join("jcode"))
-        .env("JCODE_NO_TELEMETRY", "1")
         .env("NO_COLOR", "1")
         .args(args)
         .output()
@@ -71,4 +70,39 @@ fn version_exits_successfully_on_stdout() {
             .unwrap()
             .starts_with("jcode ")
     );
+}
+
+#[test]
+fn telemetry_compatibility_commands_leave_collection_disabled() {
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("jcode");
+    std::fs::create_dir(&home).unwrap();
+    std::fs::write(home.join("config.toml"), "[sponsors]\nenabled = true\n").unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_jcode"))
+            .current_dir(root.path())
+            .env_clear()
+            .env("HOME", root.path())
+            .env("JCODE_HOME", &home)
+            .env("TMPDIR", root.path())
+            .args(["--no-update", "telemetry"])
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    assert!(!run(&["enable"]).status.success());
+    assert!(run(&["disable"]).status.success());
+    let status = run(&["status", "--json"]);
+    assert!(status.status.success());
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&status.stdout).unwrap(),
+        serde_json::json!({
+            "enabled": false, "content_sharing_enabled": false,
+            "opt_out_source": null, "telemetry_id": null
+        })
+    );
+    for entry in std::fs::read_dir(home).unwrap() {
+        let name = entry.unwrap().file_name();
+        assert!(!name.to_string_lossy().contains("telemetry"), "{name:?}");
+    }
 }

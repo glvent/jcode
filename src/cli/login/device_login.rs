@@ -56,7 +56,6 @@ async fn login_copilot_device_flow(no_browser: bool) -> Result<()> {
     crate::auth::copilot::save_github_token(&token, &username)?;
 
     eprintln!("  ✓ Authenticated as {} via GitHub Copilot", username);
-    crate::telemetry::record_auth_success("copilot", "oauth_device_code");
     Ok(())
 }
 
@@ -87,7 +86,6 @@ pub(super) async fn login_muse_subscription_flow(no_browser: bool) -> Result<Log
         "Credentials saved to {}",
         auth::muse::credentials_path()?.display()
     );
-    crate::telemetry::record_auth_success("muse-subscription", "oauth_device_code");
     Ok(LoginFlowOutcome::Completed)
 }
 

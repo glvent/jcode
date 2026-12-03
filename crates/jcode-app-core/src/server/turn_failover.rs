@@ -125,7 +125,6 @@ pub(super) fn apply_failover_target(
         None => agent.set_model(&target.spec)?,
     }
     agent.reset_provider_session();
-    crate::telemetry::record_model_switch();
     crate::logging::event_info(
         "server_account_failover",
         vec![
@@ -141,7 +140,7 @@ pub(super) fn apply_failover_target(
         context_window: Some(agent.provider_context_window() as u64),
         error: None,
         resolved_credential: agent.active_resolved_credential(),
-        provider_oauth_email: super::provider_oauth_email(agent.provider_handle().as_ref()),
+        provider_oauth_email: None,
         provider_oauth_account_label: agent.provider_handle().serving_oauth_account_label(),
         reasoning_effort: agent.provider_reasoning_effort(),
     });

@@ -721,9 +721,9 @@ fn flatten_phases(input: &mut Value) -> Result<()> {
 
 /// Normalize a goal's group label: trimmed, with empty/whitespace collapsed
 /// to `None` (the implicit goal of an ungrouped list).
-#[path = "todo_telemetry.rs"]
-mod todo_telemetry;
-use todo_telemetry::*;
+#[path = "todo_history.rs"]
+mod todo_history;
+use todo_history::*;
 
 #[path = "todo_goals.rs"]
 mod todo_goals;
@@ -1354,26 +1354,6 @@ impl Tool for TodoTool {
                 let (observations, mut nudges) =
                     record_reframe_observations(&plan, &goals, &todos, &previous);
                 nudges.extend(ignored_goals);
-                for observation in &observations {
-                    let kind = match observation.kind {
-                        GateObservationKind::IntentUnderstanding => {
-                            crate::telemetry::TodoGateKind::IntentUnderstanding
-                        }
-                        GateObservationKind::ClosedFeedbackLoop => {
-                            crate::telemetry::TodoGateKind::ClosedFeedbackLoop
-                        }
-                        GateObservationKind::FeedbackLoopRelevance => {
-                            crate::telemetry::TodoGateKind::FeedbackLoopRelevance
-                        }
-                        GateObservationKind::FeedbackLoopCoverage => {
-                            crate::telemetry::TodoGateKind::FeedbackLoopCoverage
-                        }
-                        GateObservationKind::FeedbackLoopTraceability => {
-                            crate::telemetry::TodoGateKind::FeedbackLoopTraceability
-                        }
-                    };
-                    crate::telemetry::record_todo_gate(kind);
-                }
                 // Best-effort: a failure to persist the observation log must not
                 // fail the todo write itself. The cost is a missing reminder.
                 if let Err(err) = append_gate_observations(&ctx.session_id, &observations) {
@@ -1407,7 +1387,6 @@ impl Tool for TodoTool {
                         ctx.session_id, err
                     ));
                 }
-                record_todo_telemetry(&previous, &todos, &goals, &plan);
 
                 Bus::global().publish(BusEvent::TodoUpdated(TodoEvent {
                     session_id: ctx.session_id.clone(),
@@ -1429,7 +1408,6 @@ impl Tool for TodoTool {
                 let todos = load_todos(&ctx.session_id)?;
                 let goals = load_goals(&ctx.session_id).unwrap_or_default();
                 let plan = load_plan(&ctx.session_id).unwrap_or_default();
-                record_todo_telemetry(&todos, &todos, &goals, &plan);
                 build_todo_output(todos, plan, goals, None, None, Vec::new())
             })()
         };

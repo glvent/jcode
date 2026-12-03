@@ -102,15 +102,11 @@ pub(super) fn is_openai_model_unavailable(status: StatusCode, body: &str) -> boo
 ///
 /// Parses `data: <json>` lines and accumulates text deltas from
 /// `response.output_text.delta` events, stopping on completion/done.
-pub(super) async fn collect_openai_sse_text(
-    response: reqwest::Response,
-    model: &str,
-) -> Result<String> {
+pub(super) async fn collect_openai_sse_text(response: reqwest::Response) -> Result<String> {
     use futures::StreamExt;
     let mut stream = response.bytes_stream();
     let mut text = String::new();
     let mut buf = String::new();
-    let mut resolved_model = None;
 
     while let Some(chunk) = stream.next().await {
         let bytes = chunk.context("Error reading SSE stream")?;
@@ -126,9 +122,6 @@ pub(super) async fn collect_openai_sse_text(
                     return Ok(text);
                 }
                 if let Ok(event) = serde_json::from_str::<SseEvent>(data) {
-                    if let Some(model) = openai_sidecar_response_model(event.response.as_ref()) {
-                        resolved_model = Some(model.to_owned());
-                    }
                     match event.kind.as_str() {
                         "response.output_text.delta" => {
                             if let Some(delta) = event.delta {
@@ -136,11 +129,6 @@ pub(super) async fn collect_openai_sse_text(
                             }
                         }
                         "response.completed" | "response.incomplete" => {
-                            record_openai_sidecar_usage(
-                                model,
-                                event.response.as_ref(),
-                                resolved_model.as_deref(),
-                            );
                             return Ok(text);
                         }
                         "response.failed" | "error" => {
@@ -159,58 +147,6 @@ pub(super) async fn collect_openai_sse_text(
     }
 
     Ok(text)
-}
-
-/// Parsed OpenAI Responses API `usage` object. OpenAI reports cached prompt
-/// tokens as a subset of `input_tokens` (`input_tokens_details.cached_tokens`),
-/// so the total stays `input + output`; cache reads are surfaced separately for
-/// pricing, the same convention the agent path uses for OpenAI providers.
-pub(super) fn parse_openai_usage(
-    usage: &serde_json::Value,
-) -> Option<crate::telemetry::ProviderUsage> {
-    let input = usage.get("input_tokens").and_then(|v| v.as_u64());
-    let output = usage.get("output_tokens").and_then(|v| v.as_u64());
-    if input.is_none() && output.is_none() {
-        return None;
-    }
-    let cached = usage
-        .get("input_tokens_details")
-        .and_then(|d| d.get("cached_tokens"))
-        .and_then(|v| v.as_u64());
-    Some(crate::telemetry::ProviderUsage {
-        input_tokens: input.unwrap_or(0),
-        output_tokens: output.unwrap_or(0),
-        cache_read_input_tokens: cached,
-        cache_creation_input_tokens: None,
-    })
-}
-
-pub(super) fn openai_sidecar_response_model(response: Option<&serde_json::Value>) -> Option<&str> {
-    jcode_provider_core::nonempty_response_model(
-        response
-            .and_then(|response| response.get("model"))
-            .and_then(|model| model.as_str()),
-    )
-}
-
-pub(super) fn record_openai_sidecar_usage(
-    model: &str,
-    response: Option<&serde_json::Value>,
-    observed_model: Option<&str>,
-) {
-    if let Some(response) = response
-        && let Some(parsed) = response.get("usage").and_then(parse_openai_usage)
-    {
-        let resolved_model = openai_sidecar_response_model(Some(response)).or(observed_model);
-        crate::telemetry::record_provider_usage_with_model_attribution(
-            None,
-            "openai",
-            model,
-            resolved_model,
-            crate::telemetry::UsageSource::Sidecar,
-            parsed,
-        );
-    }
 }
 
 /// Extract text from a non-streaming OpenAI Responses API JSON response.

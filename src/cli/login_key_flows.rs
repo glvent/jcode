@@ -81,7 +81,6 @@ pub(super) fn login_openai_api_key_flow(options: &LoginOptions) -> Result<()> {
             .display()
     );
     eprintln!("Provider: openai-api (native OpenAI Responses API)");
-    crate::telemetry::record_auth_success("openai-api", "api_key");
     emit_key_login_success(options, "openai-api", "openai.env")
 }
 
@@ -103,7 +102,6 @@ pub(super) fn login_anthropic_api_key_flow(options: &LoginOptions) -> Result<()>
             .display()
     );
     eprintln!("Provider: claude (native Anthropic Messages API)");
-    crate::telemetry::record_auth_success("anthropic-api", "api_key");
     emit_key_login_success(options, "anthropic-api", "anthropic.env")
 }
 
@@ -124,7 +122,6 @@ pub(super) fn login_openrouter_flow(options: &LoginOptions) -> Result<()> {
             .join("openrouter.env")
             .display()
     );
-    crate::telemetry::record_auth_success("openrouter", "api_key");
     emit_key_login_success(options, "openrouter", "openrouter.env")
 }
 
@@ -173,7 +170,6 @@ pub(super) fn login_bedrock_flow(options: &LoginOptions) -> Result<()> {
     );
     eprintln!("Region: {}", region);
     eprintln!("Provider: bedrock (native AWS Bedrock Converse API)");
-    crate::telemetry::record_auth_success("bedrock", "api_key");
     emit_key_login_success(options, "bedrock", crate::provider::bedrock::ENV_FILE)
 }
 
@@ -244,7 +240,6 @@ pub(super) async fn login_auto_api_key_flow(options: &LoginOptions) -> Result<()
 
     let saved = crate::auth::api_key_login::save_api_key_for_provider(provider, &key)?;
     eprintln!("Saved {} API key.", saved.display_name);
-    crate::telemetry::record_auth_success(saved.provider_id, "api_key");
     notify_running_server_auth_changed_best_effort(Some(saved.provider_id)).await;
     emit_key_login_success(options, saved.provider_id, &saved.env_file)
 }

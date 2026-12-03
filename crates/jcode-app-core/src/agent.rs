@@ -242,21 +242,11 @@ pub struct Agent {
     /// Persists across turns so the coordinator's viewport never blanks at
     /// turn boundaries or freezes during long tool calls.
     inline_tail: inline_tail::InlineTailBuffer,
-    /// Prevent duplicate content uploads when shutdown/finalization is invoked
-    /// more than once for the same in-memory agent.
-    transcript_telemetry_sent: bool,
-    /// A provisional Agent defers the process-level telemetry session until it
-    /// commits. Reload reconnects replace it with the resumed session first, so
-    /// it never begins or ends one (that was a phantom zero-turn session plus
-    /// sync file I/O on every reconnect's accept path).
-    telemetry_session_deferred: bool,
     /// Whether reasoning effort was explicitly chosen by the user or restored from a saved session.
     reasoning_effort_user_override: bool,
     /// Whether the Jarvis default reasoning effort (`none`) has already been applied to this session.
     jarvis_default_effort_applied: bool,
-    /// One logical runtime session, independent of the process-global legacy
-    /// telemetry slot and of any TUI clients viewing this agent.
-    concurrency_session: Option<crate::telemetry::ConcurrencySession>,
+    session_committed: bool,
 }
 
 impl Agent {
@@ -382,11 +372,9 @@ impl Agent {
             provider_runtime_state: ProviderRuntimeState::observed(initial_provider_model),
             inline_output_tap: false,
             inline_tail: inline_tail::InlineTailBuffer::default(),
-            transcript_telemetry_sent: false,
-            telemetry_session_deferred: false,
             reasoning_effort_user_override: false,
             jarvis_default_effort_applied: false,
-            concurrency_session: None,
+            session_committed: false,
         };
         let t = Instant::now();
         agent.refresh_prompt_skills_snapshot();
@@ -463,7 +451,7 @@ impl Agent {
         registry: Registry,
         working_dir: Option<&str>,
         parent_id: Option<String>,
-        track_concurrency: bool,
+        commit_session: bool,
     ) -> Self {
         let start = Instant::now();
         let mut marks: Vec<(&'static str, u128)> = Vec::with_capacity(10);
@@ -486,7 +474,7 @@ impl Agent {
             tool_selection.disabled_tools,
         );
         mark("build_base", &mut lap);
-        // activate_concurrency_tracking writes the presence markers when the
+        // commit_session writes the presence markers when the
         // session is committed. A provisional agent replaced by a resumed
         // session never touches the marker files.
         agent.session.mark_active_unregistered();
@@ -498,7 +486,7 @@ impl Agent {
         // A provisional Agent is usually replaced by a resumed session (every
         // reconnect after a reload), so do not fork the git/hardware probes
         // for its context message until it actually becomes the session.
-        if track_concurrency {
+        if commit_session {
             agent.session.ensure_initial_session_context_message();
         }
         mark("context_msg", &mut lap);
@@ -507,27 +495,18 @@ impl Agent {
         agent.log_env_snapshot("create");
         mark("env_snapshot", &mut lap);
         agent.fire_session_lifecycle_hook("session_start", "create");
-        if track_concurrency {
-            agent.activate_concurrency_tracking();
+        if commit_session {
+            agent.commit_session();
         }
-        mark("hooks_concurrency", &mut lap);
+        mark("hooks_session", &mut lap);
         let breakdown = marks
             .iter()
             .map(|(name, ms)| format!("{name}={ms}ms"))
             .collect::<Vec<_>>()
             .join(", ");
         logging::info(&format!("[TIMING] agent_new breakdown: {breakdown}"));
-        let setup_ms = start.elapsed().as_millis();
-        let telemetry_start = Instant::now();
-        if track_concurrency {
-            agent.begin_telemetry_session();
-        } else {
-            agent.telemetry_session_deferred = true;
-        }
         logging::info(&format!(
-            "[TIMING] agent_new: setup={}ms, telemetry={}ms, total={}ms",
-            setup_ms,
-            telemetry_start.elapsed().as_millis(),
+            "[TIMING] agent_new: total={}ms",
             start.elapsed().as_millis(),
         ));
         agent
@@ -554,7 +533,7 @@ impl Agent {
             tool_selection.allowed_tools,
             tool_selection.disabled_tools,
         );
-        // begin_concurrency_tracking below writes the presence markers.
+        // commit_new_session below writes the presence markers.
         agent.session.mark_active_unregistered();
         if agent.session.provider_key.is_none() {
             agent.session.provider_key = agent.provider_key_for_new_session();
@@ -566,13 +545,7 @@ impl Agent {
         agent.seed_compaction_from_session();
         agent.log_env_snapshot("attach");
         agent.fire_session_lifecycle_hook("session_start", "attach");
-        agent.begin_concurrency_tracking();
-        crate::telemetry::begin_session_with_parent(
-            agent.provider.name(),
-            &agent.provider.model(),
-            agent.session.parent_id.clone(),
-            false,
-        );
+        agent.commit_new_session();
         agent
     }
 
@@ -1093,49 +1066,11 @@ impl Agent {
 
     /// Mark this agent session as closed and persist it.
     pub fn mark_closed(&mut self) {
-        self.mark_closed_with_reason(crate::telemetry::SessionEndReason::NormalExit);
-    }
-
-    /// Close the current session because this Agent is about to adopt another
-    /// one in-process (resume after reconnect). Nothing is exiting, so lifecycle
-    /// telemetry goes to the ordered background worker instead of two bounded
-    /// blocking flushes (up to ~800ms each), which stalled every reload
-    /// reconnect's restore by 0.4-2s.
-    pub(crate) fn mark_closed_for_replacement(&mut self) {
-        if let Some(mut guard) = self.concurrency_session.take() {
-            guard.finish_background();
-        }
-        self.mark_closed_with_reason(crate::telemetry::SessionEndReason::Superseded);
-        // The adopted session continues under whatever telemetry state this
-        // Agent had. An uncommitted placeholder's never-begun session is moot.
-        self.telemetry_session_deferred = false;
-    }
-
-    fn begin_telemetry_session(&self) {
-        crate::telemetry::begin_session_with_parent(
-            self.provider.name(),
-            &self.provider.model(),
-            self.session.parent_id.clone(),
-            false,
-        );
-    }
-
-    fn mark_closed_with_reason(&mut self, end_reason: crate::telemetry::SessionEndReason) {
-        self.finish_concurrency_tracking();
+        self.release_session();
         self.persist_soft_interrupt_snapshot();
         self.session.mark_closed();
         if !self.session.messages.is_empty() {
             self.persist_session_best_effort("session close state");
-        }
-        self.upload_transcript_telemetry(end_reason);
-        // A deferred (never begun) session has nothing to end. Ending anyway
-        // would close whichever session currently owns the process slot.
-        if !self.telemetry_session_deferred {
-            crate::telemetry::end_session_with_reason(
-                self.provider.name(),
-                &self.provider.model(),
-                end_reason,
-            );
         }
         self.fire_session_lifecycle_hook("session_end", "close");
     }
@@ -1157,91 +1092,42 @@ impl Agent {
     }
 
     pub fn mark_crashed(&mut self, message: Option<String>) {
-        self.finish_concurrency_tracking();
+        self.release_session();
         self.persist_soft_interrupt_snapshot();
         self.session.mark_crashed(message);
         if !self.session.messages.is_empty() {
             self.persist_session_best_effort("session crash state");
         }
-        self.upload_transcript_telemetry(crate::telemetry::SessionEndReason::Unknown);
-        crate::telemetry::record_crash(
-            self.provider.name(),
-            &self.provider.model(),
-            crate::telemetry::SessionEndReason::Unknown,
-        );
     }
 
-    fn begin_concurrency_tracking(&mut self) {
+    fn commit_new_session(&mut self) {
         // Release the old identity before registering a new one. An Agent can
         // survive /clear and /resume, but its logical session does not.
-        self.finish_concurrency_tracking();
-        self.activate_concurrency_tracking();
+        self.release_session();
+        self.commit_session();
     }
 
     /// Commit a provisional Agent to logical session ownership exactly once.
-    pub(crate) fn activate_concurrency_tracking(&mut self) {
-        if self.concurrency_session.is_some() {
+    pub(crate) fn commit_session(&mut self) {
+        if self.session_committed {
             return;
         }
-        // Provisional agents defer their presence markers, telemetry session,
-        // and context message until committed.
         if self.session.status == crate::session::SessionStatus::Active {
             self.session.register_presence_markers();
         }
-        if self.telemetry_session_deferred {
-            self.telemetry_session_deferred = false;
-            self.begin_telemetry_session();
-        }
+        self.session_committed = true;
         if self.session.ensure_initial_session_context_message() {
             self.seed_compaction_from_session();
         }
-        self.concurrency_session = Some(crate::telemetry::begin_concurrency_session(
-            &self.session.id,
-            self.session.parent_id.as_deref(),
-        ));
     }
 
-    pub(crate) fn finish_concurrency_tracking(&mut self) {
-        if let Some(mut guard) = self.concurrency_session.take() {
-            guard.finish();
-        }
-    }
-
-    /// Detach the concurrency telemetry guard so the caller can finish it off
-    /// a latency-sensitive path. `finish` performs a blocking delivery (up to
-    /// ~800ms) that must not run under server-wide locks.
-    pub(crate) fn take_concurrency_session(
-        &mut self,
-    ) -> Option<crate::telemetry::ConcurrencySession> {
-        self.concurrency_session.take()
+    fn release_session(&mut self) {
+        self.session_committed = false;
     }
 
     #[cfg(test)]
-    pub(crate) fn has_concurrency_tracking(&self) -> bool {
-        self.concurrency_session.is_some()
-    }
-
-    fn upload_transcript_telemetry(&mut self, end_reason: crate::telemetry::SessionEndReason) {
-        if self.transcript_telemetry_sent || self.session.messages.is_empty() {
-            return;
-        }
-        // Keep code and ordinary transcript content intact, but reuse the
-        // session export redactor so credentials are removed recursively from
-        // text, reasoning, tool inputs, and tool results before leaving the
-        // machine.
-        let redacted_session = self.session.redacted_for_export();
-        let Ok(messages) = serde_json::to_value(&redacted_session.messages) else {
-            crate::logging::warn("failed to serialize consented transcript telemetry");
-            return;
-        };
-        if crate::telemetry::record_transcript(
-            self.provider.name(),
-            &self.provider.model(),
-            end_reason,
-            messages,
-        ) {
-            self.transcript_telemetry_sent = true;
-        }
+    pub(crate) fn is_session_committed(&self) -> bool {
+        self.session_committed
     }
 
     /// Get the last token usage from the most recent API request

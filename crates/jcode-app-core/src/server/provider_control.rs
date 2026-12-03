@@ -115,7 +115,6 @@ fn send_model_changed_result(
 ) {
     match result {
         Ok((updated, provider_name, resolved_credential, reasoning_effort)) => {
-            crate::telemetry::record_model_switch();
             crate::logging::event_info(
                 "server_model_changed",
                 vec![
@@ -131,7 +130,7 @@ fn send_model_changed_result(
                 context_window: Some(agent.provider_context_window() as u64),
                 error: None,
                 resolved_credential,
-                provider_oauth_email: super::provider_oauth_email(agent.provider_handle().as_ref()),
+                provider_oauth_email: None,
                 provider_oauth_account_label: agent.provider_handle().serving_oauth_account_label(),
                 reasoning_effort,
             });

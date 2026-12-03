@@ -79,7 +79,6 @@ jcode-provider-openai = { path = "../jcode-provider-openai" }
 jcode-provider-openrouter = { path = "../jcode-provider-openrouter" }
 jcode-provider-gemini = { path = "../jcode-provider-gemini" }
 jcode-terminal-launch = { path = "../jcode-terminal-launch" }
-jcode-telemetry-core = { path = "../jcode-telemetry-core" }
 jcode-usage-types = { path = "../jcode-usage-types" }
 
 # NOTE: microphone capture and transcription live in `jcode-voice`, a

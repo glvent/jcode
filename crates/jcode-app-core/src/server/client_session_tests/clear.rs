@@ -224,7 +224,7 @@ async fn exercise_clear_session(shared_source: bool) -> Result<()> {
             crate::session_env::session_env(&client_session_id),
             session_env
         );
-        assert!(old_agent.lock().await.has_concurrency_tracking());
+        assert!(old_agent.lock().await.is_session_committed());
         assert!(old_agent.lock().await.claim_server_turn().is_ok());
         let queues = soft_interrupt_queues.read().await;
         assert!(Arc::ptr_eq(queues.get(old_session_id).unwrap(), &old_queue));

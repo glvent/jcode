@@ -1,5 +1,4 @@
 use super::response_recovery::MalformedToolCallInfo;
-use super::streaming::StreamUsageRecorder;
 use super::turn_streaming_mpsc::NetworkRecoveryAction;
 use super::*;
 use crate::{terminal_eprintln as eprintln, terminal_print as print, terminal_println as println};
@@ -290,7 +289,6 @@ impl Agent {
             let mut usage_output: Option<u64> = None;
             let mut usage_cache_read: Option<u64> = None;
             let mut usage_cache_creation: Option<u64> = None;
-            let mut usage_recorder = StreamUsageRecorder::new(&self.session.id);
             let mut saw_message_end = false;
             let mut stop_reason: Option<String> = None;
             let mut _thinking_start: Option<Instant> = None;
@@ -318,7 +316,6 @@ impl Agent {
                     Err(e) if self.provider.owns_agent_loop() => return Err(e),
                     Err(e) => {
                         let err_str = crate::util::format_error_chain(&e);
-                        usage_recorder.finish();
                         if self.try_auto_compact_after_context_limit(&err_str) {
                             self.record_failed_account_route(&err_str);
                             log_agent_provider_stream_lifecycle(
@@ -613,16 +610,6 @@ impl Agent {
                         if cache_creation_input_tokens.is_some() {
                             usage_cache_creation = cache_creation_input_tokens;
                         }
-                        usage_recorder.observe(
-                            self.provider.name(),
-                            &self.provider.model(),
-                            [
-                                usage_input,
-                                usage_output,
-                                usage_cache_read,
-                                usage_cache_creation,
-                            ],
-                        );
                         if let Some(input) = usage_input {
                             self.update_compaction_usage_from_stream(
                                 input,
@@ -644,7 +631,6 @@ impl Agent {
                         if trace {
                             eprintln!("[trace] connection_type={}", connection);
                         }
-                        crate::telemetry::record_connection_type(&connection);
                         self.last_connection_type = Some(connection);
                     }
                     StreamEvent::ConnectionPhase { phase } => {
@@ -663,13 +649,9 @@ impl Agent {
                             eprintln!("[trace] provider_service_tier={tier}");
                         }
                     }
-                    StreamEvent::ResolvedModel { model } => {
-                        usage_recorder.resolve_model(model);
-                    }
+                    StreamEvent::ResolvedModel { .. } => {}
                     StreamEvent::RetryRollback { attempt, max } => {
-                        // Preserve reported usage from the failed attempt, but
-                        // never let its model or counters bleed into the retry.
-                        usage_recorder.finish();
+                        // The next provider attempt starts with fresh usage counters.
                         usage_input = None;
                         usage_output = None;
                         usage_cache_read = None;
@@ -809,7 +791,6 @@ impl Agent {
                             graceful_shutdown_signal: Some(self.graceful_shutdown.clone()),
                             execution_mode: ToolExecutionMode::AgentTurn,
                         };
-                        crate::telemetry::record_tool_call();
                         let tool_result = super::turn_streaming_mpsc::execute_with_background(
                             self.registry.clone(),
                             tool_name.clone(),
@@ -817,9 +798,6 @@ impl Agent {
                             ctx,
                         )
                         .await;
-                        if tool_result.is_err() {
-                            crate::telemetry::record_tool_failure();
-                        }
                         let native_result = match tool_result {
                             Ok(output) => NativeToolResult::success(request_id, output.output),
                             Err(e) => NativeToolResult::error(request_id, e.to_string()),
@@ -836,7 +814,6 @@ impl Agent {
                         if trace {
                             eprintln!("[trace] stream_error {}", message);
                         }
-                        usage_recorder.finish();
                         if self.try_auto_compact_after_context_limit(&message) {
                             log_agent_provider_stream_lifecycle(
                                 logging::LogLevel::Warn,
@@ -910,7 +887,6 @@ impl Agent {
                 }
             }
 
-            usage_recorder.finish();
             if retry_after_compaction {
                 log_agent_provider_stream_lifecycle(
                     logging::LogLevel::Info,
@@ -990,12 +966,6 @@ impl Agent {
                 || usage_cache_read.is_some()
                 || usage_cache_creation.is_some()
             {
-                crate::telemetry::record_token_usage(
-                    usage_input.unwrap_or(0),
-                    usage_output.unwrap_or(0),
-                    usage_cache_read,
-                    usage_cache_creation,
-                );
                 let output = usage_output.unwrap_or(0);
                 let total = self
                     .effective_context_tokens_from_usage(
@@ -1080,7 +1050,6 @@ impl Agent {
             }
 
             let assistant_message_id = if !content_blocks.is_empty() {
-                crate::telemetry::record_assistant_response();
                 let token_usage = Some(crate::session::StoredTokenUsage {
                     prompt_tokens: Some(self.effective_context_tokens_from_usage(
                         self.last_usage.input_tokens,
@@ -1365,7 +1334,6 @@ impl Agent {
                     ctx,
                 )
                 .await;
-                crate::telemetry::record_tool_call();
                 self.unlock_tools_if_needed(&tc.name);
                 let tool_elapsed = tool_start.elapsed();
                 logging::info(&format!(
@@ -1411,7 +1379,6 @@ impl Agent {
                         tool_results_dirty = true;
                     }
                     Err(e) => {
-                        crate::telemetry::record_tool_failure();
                         Bus::global().publish(BusEvent::ToolUpdated(ToolEvent {
                             session_id: self.session.id.clone(),
                             message_id: message_id.clone(),

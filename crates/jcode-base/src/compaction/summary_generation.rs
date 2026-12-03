@@ -41,15 +41,6 @@ pub(super) async fn generate_compaction_artifact(
         )
         .await
     {
-        if let Some(usage) = native.usage {
-            crate::telemetry::record_simple_completion_usage(
-                None,
-                provider.name(),
-                &provider.model(),
-                crate::telemetry::UsageSource::Compaction,
-                usage,
-            );
-        }
         if let Some(encrypted_content) = native.openai_encrypted_content.as_ref()
             && !openai_encrypted_content_is_sendable(encrypted_content)
         {
@@ -72,26 +63,12 @@ pub(super) async fn generate_compaction_artifact(
     let prompt = build_compaction_prompt(&messages, existing_summary.as_ref(), max_prompt_chars);
 
     // Generate summary using simple completion
-    let (summary, usage) = provider
+    let (summary, _) = provider
         .complete_simple_with_usage(
             &prompt,
             "You are a helpful assistant that summarizes conversations.",
         )
-        .await
-        .inspect_err(|error| {
-            crate::telemetry::record_simple_completion_failure_usage(
-                None,
-                crate::telemetry::UsageSource::Compaction,
-                error,
-            );
-        })?;
-    crate::telemetry::record_simple_completion_usage(
-        None,
-        provider.name(),
-        &provider.model(),
-        crate::telemetry::UsageSource::Compaction,
-        usage,
-    );
+        .await?;
 
     Ok(CompactionResult {
         summary_text: validate_compaction_summary(summary)?,

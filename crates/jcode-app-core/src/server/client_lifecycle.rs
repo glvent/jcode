@@ -1060,7 +1060,7 @@ pub(super) async fn handle_client(
                     | Request::RunSubagent { .. }
             )
         {
-            agent.lock().await.activate_concurrency_tracking();
+            agent.lock().await.commit_session();
             provisional_session = false;
         }
 
@@ -1686,7 +1686,7 @@ pub(super) async fn handle_client(
                         }
                     } else {
                         if provisional_session {
-                            agent.lock().await.activate_concurrency_tracking();
+                            agent.lock().await.commit_session();
                         }
                         handle_subscribe(
                             id,
@@ -1718,7 +1718,7 @@ pub(super) async fn handle_client(
                     }
                 } else {
                     if provisional_session {
-                        agent.lock().await.activate_concurrency_tracking();
+                        agent.lock().await.commit_session();
                     }
                     handle_subscribe(
                         id,
@@ -2412,7 +2412,7 @@ pub(super) async fn handle_client(
                             // processing state, task ownership, fanout, cancel,
                             // failover, completion and disconnected continuation.
                             if provisional_session {
-                                agent.lock().await.activate_concurrency_tracking();
+                                agent.lock().await.commit_session();
                                 provisional_session = false;
                             }
                             if !client_is_processing {
