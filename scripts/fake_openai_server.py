@@ -2,8 +2,8 @@
 """Deterministic OpenAI-compatible provider for isolated acceptance tests.
 
 Only the model is substituted: tests still use Jcode's HTTP client, tools,
-transcripts, daemons, SSH transport and TUI. Optional file gates let a test
-hold a real streamed turn while submitting /cloud, without timing sleeps.
+transcripts and daemons. Optional file gates let a test hold a streamed turn
+while inspecting the running agent.
 """
 import json
 import os
@@ -53,7 +53,7 @@ class H(BaseHTTPRequestHandler):
         has_tool_result = any(m.get("role") == "tool" for m in msgs[last_user + 1:])
         tool_calls = None
         if CONTROL and "[e2e:todo]" in prompt and not has_tool_result:
-            # Go through the real tool executor, rather than mutating TUI state.
+            # Go through the real tool executor, to create the task in the session.
             tool_calls = [{"id": "call_acceptance_todo", "type": "function", "function": {
                 "name": "todo", "arguments": json.dumps({
                     "intent": "Create an open task for the handoff acceptance test",

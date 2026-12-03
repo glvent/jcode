@@ -50,7 +50,7 @@ metadata. Missing AWS components may be omitted, but at least one must exist.
 
 ## Temporary callback after handoff
 
-A supporting local TUI may grant scoped access after a session handoff. The
+A protocol client may grant scoped access after a session handoff. The
 local machine's `~/.jcode/config.toml` controls the lifetime from handoff:
 
 ```toml
@@ -59,10 +59,10 @@ local_access_seconds = 86400 # Default: 24 hours. Set 0 to disable.
 ```
 
 Use `900` for the previous 15-minute limit or `172800` for two days.
-The local setting governs both TUI grants and fulfillment validation. Existing
+The local setting governs grant lifetime and fulfillment validation. Existing
 grants are not extended by changing this setting. Disconnecting or switching
 sessions still revokes access. Ordinary resumes do not create a new grant.
-This is conditional, not guaranteed availability. The TUI invokes:
+A client that implements the callback invokes the fulfillment command.
 
 ```text
 jcode --no-update cloud env fulfill --session SESSION_ID
@@ -103,7 +103,7 @@ The checkout uses the same absolute repository path on both machines. SSH uses
 the existing cloud target configuration. Values travel only over private SSH
 stdin into hidden `cloud env receive`, never in argv, session archives, temporary
 payload files, logs, or stdout. Remote stderr is discarded. Transport I/O has a
-30-second deadline. Fulfillment honors the TUI's `JCODE_SSH_BINARY` and remains
+30-second deadline. Fulfillment honors the caller's `JCODE_SSH_BINARY` and remains
 inside its disconnect-cancellation process group. The private payload
 is versioned, bounded to 4 MiB including encoding, and validates every source,
 resource, decoded value and destination before beginning writes.
