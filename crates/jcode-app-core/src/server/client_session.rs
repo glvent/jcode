@@ -1461,22 +1461,17 @@ pub(super) async fn handle_resume_session(
         )
         .await;
 
-        let is_canary = live_target_agent
-            .try_lock()
-            .ok()
-            .map(|agent_guard| agent_guard.is_canary())
-            .or_else(|| {
-                crate::session::Session::load_startup_stub(&session_id)
-                    .map(Some)
-                    .unwrap_or_else(|error| {
-                        crate::logging::warn(&format!(
-                            "Failed to load canary session fallback for {session_id}: {error}"
-                        ));
-                        None
-                    })
-                    .map(|session| session.is_canary)
-            })
-            .unwrap_or(false);
+        let is_canary = match live_target_agent.try_lock() {
+            Ok(agent) => agent.is_canary(),
+            Err(_) => crate::session::Session::load_startup_stub(&session_id)
+                .map(|session| session.is_canary)
+                .unwrap_or_else(|error| {
+                    crate::logging::warn(&format!(
+                        "Failed to load canary session fallback for {session_id}: {error}"
+                    ));
+                    false
+                }),
+        };
         if is_canary {
             *client_selfdev = true;
             registry.register_selfdev_tools().await;
