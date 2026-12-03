@@ -375,9 +375,16 @@ pub(super) async fn start_processing_message(
                 id, error
             )),
         }
-        let _ = tx.send(ServerEvent::StatusDetail {
-            detail: crate::protocol::turn_step_detail("waiting for agent to release session"),
-        });
+        if tx
+            .send(ServerEvent::StatusDetail {
+                detail: crate::protocol::turn_step_detail("waiting for agent to release session"),
+            })
+            .is_err()
+        {
+            crate::logging::debug(&format!(
+                "Turn {id} status receiver closed before completion reporting"
+            ));
+        }
         let (completion_report, push_body, push_title, push_dir) = {
             let agent = report_agent.lock().await;
             (

@@ -89,10 +89,16 @@ pub(super) async fn run_stream_with_retries(
             match jcode_provider_core::fresh_http1_transport_client() {
                 Ok(client) => client,
                 Err(error) => {
-                    let _ = tx
+                    if tx
                         .send(Err(anyhow::Error::new(error)
                             .context("Building Anthropic HTTP/1.1 retry client")))
-                        .await;
+                        .await
+                        .is_err()
+                    {
+                        jcode_base::logging::debug(
+                            "Anthropic stream receiver closed before the HTTP/1.1 client setup error could be delivered",
+                        );
+                    }
                     return;
                 }
             }

@@ -69,8 +69,17 @@ impl SelfDevTool {
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
                     .spawn()?;
+                let session_id = session.id.clone();
                 tokio::spawn(async move {
-                    let _ = child.wait().await;
+                    match child.wait().await {
+                        Ok(status) if status.success() => {}
+                        Ok(status) => crate::logging::warn(&format!(
+                            "Self-dev seed worker for session {session_id} exited with {status}"
+                        )),
+                        Err(error) => crate::logging::warn(&format!(
+                            "Could not wait for self-dev seed worker for session {session_id}: {error}"
+                        )),
+                    }
                 });
                 launched = true;
                 output.push_str("\nStarted the seed prompt in a headless worker.");
