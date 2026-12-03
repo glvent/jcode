@@ -2,8 +2,7 @@
 
 jcode can run external commands at well-defined lifecycle points so other
 programs can observe or gate agent behavior without forking jcode. Hooks
-complement the [spawn hook](SPAWN_HOOK.md) (which controls *where headed
-sessions appear*); lifecycle hooks tell you *what is happening inside them*.
+report agent and session events. The [terminal spawn hook](SPAWN_HOOK.md) handles external command placement.
 
 ## Configuration
 

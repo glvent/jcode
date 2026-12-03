@@ -339,11 +339,7 @@ swarm_model_allowlist = []
 # Env override: JCODE_SWARM_ROOT_EFFORT
 swarm_root_effort = "low"
 #
-# How swarm-created agents are spawned:
-#   "inline"   - in-process (no window), shown as a live gallery viewport in the coordinator (default)
-#   "visible"  - open a headed terminal window (alias: "headed")
-#   "headless" - create the worker in-process with no terminal window
-#   "auto"     - try visible first, fall back to headless if no window can open
+# Workers run in the daemon. Inline mode also streams worker output to clients.
 # The swarm tool's per-call `spawn_mode` overrides this when set.
 # Env override: JCODE_SWARM_SPAWN_MODE
 swarm_spawn_mode = "inline"
@@ -499,8 +495,6 @@ pause_on_active_session = true
 proactive_work = true
 # Branch prefix for proactive work
 work_branch_prefix = "ambient/"
-# Show ambient cycle in a terminal window (default: true)
-# visible = true
 
 [gateway]
 # Enable WebSocket gateway for iOS/web clients

@@ -188,7 +188,7 @@ jobs:
     # concurrency cancellation, so the old cap made healthy commits look red.
     # 75 still bounds a genuinely hung job well under the windows job's 150.
     timeout-minutes: 75
-    # Some dependencies (e.g. convert_case 0.10.0 via derive_more/crossterm, and
+    # Some dependencies (e.g. convert_case 0.10.0, and
     # proc-macro2/quote) accidentally ship a `rust-toolchain.toml` *inside their
     # published crate*. When cargo builds such a crate its CWD is that crate dir,
     # so the rustup proxy honours the file: convert_case pins `channel = "1.83.0"`

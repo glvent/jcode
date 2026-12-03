@@ -1,8 +1,8 @@
 {
-  "total": 2810,
+  "total": 2804,
   "totals_by_pattern": {
-    "dot_ok": 1119,
-    "let_underscore": 1087,
+    "dot_ok": 1117,
+    "let_underscore": 1083,
     "unwrap_or_default": 604
   },
   "tracked_files": {
@@ -130,11 +130,6 @@
       "dot_ok": 12,
       "let_underscore": 10,
       "unwrap_or_default": 8
-    },
-    "crates/jcode-app-core/src/restart_snapshot.rs": {
-      "dot_ok": 1,
-      "let_underscore": 1,
-      "unwrap_or_default": 0
     },
     "crates/jcode-app-core/src/running_tool_registry.rs": {
       "dot_ok": 1,
@@ -419,16 +414,6 @@
     "crates/jcode-app-core/src/session_effort.rs": {
       "dot_ok": 1,
       "let_underscore": 0,
-      "unwrap_or_default": 0
-    },
-    "crates/jcode-app-core/src/session_launch.rs": {
-      "dot_ok": 1,
-      "let_underscore": 1,
-      "unwrap_or_default": 0
-    },
-    "crates/jcode-app-core/src/ssh_remote.rs": {
-      "dot_ok": 0,
-      "let_underscore": 1,
       "unwrap_or_default": 0
     },
     "crates/jcode-app-core/src/startup_profile.rs": {
@@ -864,11 +849,6 @@
     "crates/jcode-base/src/claude_live.rs": {
       "dot_ok": 1,
       "let_underscore": 2,
-      "unwrap_or_default": 0
-    },
-    "crates/jcode-base/src/client_input.rs": {
-      "dot_ok": 0,
-      "let_underscore": 1,
       "unwrap_or_default": 0
     },
     "crates/jcode-base/src/compaction.rs": {
