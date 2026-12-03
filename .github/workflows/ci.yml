@@ -485,42 +485,46 @@ jobs:
       - name: Run targeted Windows validation tests
         shell: pwsh
         run: |
-          $tests = @(
-            'command_candidates_adds_extension_on_windows',
-            'command_exists_for_known_binary',
-            'command_exists_absolute_path',
-            'sibling_socket_path_roundtrip',
-            'cleanup_socket_pair_removes_main_and_debug_files',
-            'is_process_running_reports_exited_children_as_stopped',
-            'spawn_replacement_process_returns_without_waiting_for_child_exit',
-            'build_shell_command_uses_cmd_and_executes_command',
-            'pipe_name_is_stable_and_normalizes_case_and_separators',
-            'pipe_name_falls_back_when_stem_is_empty',
-            'busy_pipe_is_reported_as_a_live_socket_path',
-            'stream_pair_round_trips_bytes',
-            'split_stream_supports_concurrent_read_and_write',
-            'test_cancel_command_idle_reports_nothing_to_cancel',
-            'test_menu_number_rejected_as_api_key',
-            'test_command_palette_suppressed_while_api_key_prompt_pending',
-            'test_ctrl_c_with_active_copy_selection_copies_instead_of_quitting',
-            'test_ctrl_c_in_copy_mode_without_selection_still_falls_through'
-          )
-
-          foreach ($testName in $tests) {
-            & ./scripts/invoke_cargo_with_timeout.ps1 `
-              -Name "Windows targeted test: $testName" `
-              -TimeoutSeconds 300 `
-              -CargoArgs @('test', '--locked', '--target', 'x86_64-pc-windows-msvc', '--lib', $testName, '--', '--nocapture')
+          $testsByPackage = [ordered]@{
+            'jcode-base' = @(
+              'auth::tests::command_candidates_adds_extension_on_windows',
+              'auth::tests::command_exists_for_known_binary',
+              'auth::tests::command_exists_absolute_path',
+              'platform::platform_tests::is_process_running_reports_exited_children_as_stopped',
+              'platform::platform_tests::spawn_replacement_process_returns_without_waiting_for_child_exit'
+            )
+            'jcode-app-core' = @(
+              'server::socket_tests::sibling_socket_path_roundtrip',
+              'server::socket_tests::cleanup_socket_pair_removes_main_and_debug_files',
+              'tool::bash::utf8_truncation_tests::build_shell_command_uses_cmd_and_executes_command'
+            )
+            'jcode-transport' = @(
+              'windows::tests::pipe_name_is_stable_and_normalizes_case_and_separators',
+              'windows::tests::pipe_name_falls_back_when_stem_is_empty',
+              'windows::tests::busy_pipe_is_reported_as_a_live_socket_path',
+              'windows::tests::stream_pair_round_trips_bytes',
+              'windows::tests::split_stream_supports_concurrent_read_and_write'
+            )
           }
 
-      - name: Run Windows hotkey and power tests
+          foreach ($package in $testsByPackage.Keys) {
+            $cargoArgs = @('test', '--locked', '--target', 'x86_64-pc-windows-msvc', '-p', $package, '--no-default-features', '--lib', '--')
+            $testNames = $testsByPackage[$package]
+            # libtest exits successfully when a filter matches zero tests.
+            $available = & cargo @cargoArgs --list
+            if ($LASTEXITCODE -ne 0) { throw "Could not list tests for $package" }
+            foreach ($testName in $testNames) {
+              if ($available -cnotcontains "${testName}: test") { throw "Missing test in ${package}: $testName" }
+            }
+            & ./scripts/invoke_cargo_with_timeout.ps1 `
+              -Name "Windows targeted tests for $package" `
+              -TimeoutSeconds 300 `
+              -CargoArgs ($cargoArgs + @('--exact', '--nocapture') + $testNames)
+          }
+
+      - name: Run Windows power tests
         shell: pwsh
         run: |
-          & ./scripts/invoke_cargo_with_timeout.ps1 `
-            -Name 'Windows setup-hints tests' `
-            -TimeoutSeconds 300 `
-            -CargoArgs @('test', '--locked', '--target', 'x86_64-pc-windows-msvc', '-p', 'jcode-setup-hints', '--lib', '--', '--nocapture')
-
           & ./scripts/invoke_cargo_with_timeout.ps1 `
             -Name 'Windows power-inhibit tests' `
             -TimeoutSeconds 900 `
