@@ -1,35 +1,6 @@
-# Hosted preview release compilation
+# Hosted Linux compilation
 
-## Scope
-
-The preview workflow uses hosted justrust for the two GNU/Linux release targets.
-Optimization remains level 3, incremental compilation remains disabled, and
-exact-source CI, quiet-period, complete-asset and publication checks remain in
-place. Hosted failures must fail the build rather than silently compile locally.
-
-After a transient runner or hosted-service outage is resolved, start a fresh
-preview run without creating an empty source commit:
-
-```sh
-gh workflow run preview.yml --ref master
-```
-
-Manual retries remain restricted to `master` and retain the 15-minute quiet
-period, exact-commit push-CI authorization, six-platform builds, runtime checks,
-and final current-head checks. A new run receives a fresh preview number, so it
-does not reuse an interrupted attempt's tag or draft. Do not dispatch the stable
-release workflow or disable correctness checks to recover a preview. Hosted
-maintenance requires the service operator to restore normal tenant admission.
-
-The CI API key is passed only to the hosted build step. It is not embedded in
-release metadata or artifacts. Native builds use the checksum-verified published
-`v0.1.0-alpha.17` client. Even published `v0.1.0-alpha.19` does not yet
-support the managed hosted Linux commands, despite sharing a version string
-with newer source builds.
-Hosted steps therefore bootstrap reviewed immutable source revision
-`5c8c6e653d1874923cf94b93dd96aa3d312343f0` with Rust 1.99.0. The small
-client bootstrap is local, application release compilation is hosted. A
-capability preflight prevents silently using the older published client.
+The fork retains the standalone hosted build and packaging checks. Run `python3 tests/test_preview_linux_hosted.py` and `python3 tests/test_package_preview_linux_hosted.py` to exercise target selection, provenance, and ABI checks with fixtures.
 
 Linux x86-64 must retain the glibc 2.17 ABI baseline, vendored OpenSSL,
 wrapper-plus-payload archive layout and baseline-container runtime checks.

@@ -657,11 +657,6 @@ added after your version. A frame of unknown kind is delivered as
 `ev: string` widens the discriminant, and TypeScript then refuses to narrow any
 case, typing every field as `unknown`.
 
-## Releasing
-
-See [RELEASING.md](RELEASING.md). `bash scripts/sdk_publish_preflight.sh` runs
-every gate and reports what is left.
-
 ## Development
 
 ```bash
@@ -672,11 +667,4 @@ npm run check   # typecheck + build + tests (mock harness, no daemon needed)
 `crates/jcode-harness-api`'s `typescript_sdk_lists_every_variant` test reads
 this package. Adding a variant on either side without the other fails CI.
 
-## Preview releases
-
-Install the opt-in SDK prerelease with `npm install @1jehuang/jcode-sdk@preview`.
-The `latest` npm tag remains stable. Each runtime preview publishes a matching
-SDK prerelease and six platform runtime packages, pinned to the same SDK version.
-For example, runtime `v1.0.0-preview.30` with SDK base version `1.2.0` produces
-SDK `1.2.0-preview.30`. The Rust SDK remains source-only in `crates/jcode-sdk`
-and can be pinned to the runtime preview's Git tag.
+The fork builds the SDK locally. Pass the absolute path to a source-built `jcode` binary when launching the runtime.

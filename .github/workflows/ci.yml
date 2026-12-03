@@ -139,15 +139,12 @@ jobs:
           cargo install cargo-machete --locked
           cargo machete
 
-  release-automation:
-    name: Release Automation
+  build-tooling:
+    name: Build and packaging tooling
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-
-      - name: Test Discord release announcements
-        run: python3 -m unittest -v scripts/test_post_discord_release.py
 
       - name: Test justrust release installation and routing
         run: |
@@ -155,26 +152,12 @@ jobs:
           python3 tests/test_install_justrust_ci.py
           python3 tests/test_install_justrust_hosted_ci.py
           python3 tests/test_justrust_ci_run.py
-          python3 tests/test_publish_linux_release_direct.py
           python3 tests/test_public_release_builds.py
-          python3 tests/test_release_ci.py
           python3 scripts/test_safety_budgets.py
           python3 tests/test_bash_platform_guards.py
-          python3 scripts/test_quick_release.py
-          python3 scripts/test_preview_release.py
-          python3 tests/test_selfdev_linux_workflow.py
-          python3 scripts/test_generate_release_notes.py
-          python3 scripts/test_selfdev_release_highlights.py
-          python3 scripts/test_refresh_selfdev_discord.py
-          python3 scripts/test_reconcile_preview_release.py
           python3 tests/test_preview_linux_hosted.py
           python3 tests/test_package_preview_linux_hosted.py
-          python3 tests/test_verify_public_release.py
-          python3 tests/test_watch_release_run.py
-          bash -n scripts/install_justrust_ci.sh scripts/build_linux_compat.sh scripts/quick-release.sh scripts/generate_release_notes.sh
-
-      - name: Compile release automation scripts
-        run: python3 -m py_compile scripts/post_discord_release.py scripts/test_post_discord_release.py scripts/compose_before_after.py scripts/test_compose_before_after.py
+          bash -n scripts/install_justrust_ci.sh scripts/build_linux_compat.sh
 
   build:
     name: Build & Test (${{ matrix.os }})
@@ -680,9 +663,6 @@ jobs:
       - name: Typecheck, build, and test
         run: npm run check
         working-directory: sdk/typescript
-
-      - name: SDK release versioning
-        run: node --test scripts/test_version_sdk_release.mjs
 
       # `npm run check` proves the source compiles; it says nothing about what
       # a consumer actually receives. The published tarball is a separate

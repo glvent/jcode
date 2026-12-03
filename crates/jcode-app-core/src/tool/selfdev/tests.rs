@@ -755,10 +755,6 @@ async fn build_queues_background_tasks_and_reports_queue_status() {
         .unwrap()
         .unwrap();
     assert_eq!(parent.release_notes.as_deref(), Some("First highlight"));
-    assert_eq!(
-        parent.public_build_notes().as_deref(),
-        Some("First highlight\nFrom attached session")
-    );
     assert_eq!(first_meta["queue_position"].as_u64(), Some(1));
     assert_eq!(second_meta["deduped"].as_bool(), Some(true));
     assert!(

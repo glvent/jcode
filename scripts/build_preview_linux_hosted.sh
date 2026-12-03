@@ -3,7 +3,7 @@
 # to the caller. Requires a reviewed client with managed glibc217/ARM64 support.
 # Published alpha.19 predates that support, despite sharing the version label
 # with newer source builds. Unsupported clients must fail, never build locally.
-# Shared by stable releases (release.yml) and previews (preview.yml).
+# The standalone builder accepts stable and preview version identities.
 # Usage: JCODE_BUILD_SEMVER=vX.Y.Z|v1.0.0-preview.N bash scripts/build_preview_linux_hosted.sh TARGET
 set -euo pipefail
 

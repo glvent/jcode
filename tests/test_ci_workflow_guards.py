@@ -11,76 +11,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class WorkflowGuardTests(unittest.TestCase):
-    def test_npm_duplicate_upload_defers_only_exact_conflict_to_visibility_gate(self):
-        workflow = (ROOT / '.github/workflows/publish-typescript-sdk.yml').read_text()
-        block = workflow.split('      - name: Publish platform runtime packages\n', 1)[1]
-        block = block.split('      - name: Wait for platform runtime registry visibility\n', 1)[0]
-        script = textwrap.dedent(block.split('        run: |\n', 1)[1])
-        script = script.replace('${{ steps.channel.outputs.tag }}', 'preview')
-        for code, message, expected in (
-                ('E409', 'Cannot publish over previously staged version "1.2.0-preview.49".', 0),
-                ('E409', 'Unrelated conflict', 1),
-                ('E404', 'Not authorized', 1)):
-            with self.subTest(code=code, message=message), tempfile.TemporaryDirectory() as temp:
-                root = Path(temp)
-                package = root / 'sdk/npm/runtime'
-                package.mkdir(parents=True)
-                (package / 'package.json').write_text(
-                    '{"name":"@test/runtime","version":"1.2.0-preview.49"}')
-                npm = root / 'npm'
-                npm.write_text('#!/bin/sh\nif [ "$1" = view ]; then exit 1; fi\n'
-                               'echo "npm error code $ERROR_CODE" >&2\n'
-                               'echo "$ERROR_MESSAGE" >&2\nexit 1\n')
-                npm.chmod(0o755)
-                env = {**os.environ, 'PATH': f'{root}:{os.environ["PATH"]}',
-                       'ERROR_CODE': code, 'ERROR_MESSAGE': message}
-                result = subprocess.run(['/bin/bash', '-eu', '-c', script],
-                                        cwd=root, env=env, capture_output=True, text=True)
-                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
-
-    def test_sdk_waits_for_runtime_visibility_and_fails_closed(self):
-        workflow = (ROOT / '.github/workflows/publish-typescript-sdk.yml').read_text()
-        guard = workflow.split('      - name: Wait for platform runtime registry visibility\n', 1)[1]
-        guard, publish = guard.split('      - name: Publish with npm provenance\n', 1)
-        script = textwrap.dedent(guard.split('        run: |\n', 1)[1])
-        self.assertIn('--prefer-online', script)
-        for mode in ('retry', 'missing'):
-            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as temp:
-                root = Path(temp)
-                package = root / 'sdk/npm/runtime'
-                package.mkdir(parents=True)
-                (package / 'package.json').write_text(
-                    '{"name":"@test/runtime","version":"1.2.0-preview.49"}')
-                binaries = root / 'bin'
-                binaries.mkdir()
-                npm = binaries / 'npm'
-                npm.write_text('#!/bin/sh\n'
-                               'if [ "$VISIBILITY_MODE" = retry ] && [ -f "$MARKER" ]; then\n'
-                               '  echo 1.2.0-preview.49\n  exit 0\nfi\n'
-                               'touch "$MARKER"\nexit 1\n')
-                npm.chmod(0o755)
-                sleep = binaries / 'sleep'
-                sleep.write_text('#!/bin/sh\nexit 0\n')
-                sleep.chmod(0o755)
-                env = {**os.environ, 'PATH': f'{binaries}:{os.environ["PATH"]}',
-                       'VISIBILITY_MODE': mode, 'MARKER': str(root / 'attempted')}
-                result = subprocess.run(['/bin/bash', '-eu', '-c', script],
-                                        cwd=root, env=env, capture_output=True, text=True)
-                self.assertEqual(result.returncode, 0 if mode == 'retry' else 1, result.stderr)
-                self.assertIn('Waiting for registry visibility', result.stdout)
-                if mode == 'missing':
-                    self.assertIn('refusing to publish SDK', result.stderr)
-
-    def test_preview_dispatches_standalone_trusted_npm_publisher(self):
-        workflow = (ROOT / '.github/workflows/preview.yml').read_text()
-        publish = workflow.split('\n  publish-sdk:\n', 1)[1].split('\n  announce:', 1)[0]
-        self.assertIn('needs: publish', publish)
-        self.assertIn('actions: write', publish)
-        self.assertIn('gh workflow run publish-typescript-sdk.yml', publish)
-        self.assertIn('--ref master', publish)
-        self.assertIn('jcode_release_tag=$JCODE_BUILD_SEMVER', publish)
-        self.assertNotIn('uses: ./.github/workflows/publish-typescript-sdk.yml', publish)
-
     def test_hosted_justrust_step_conditions_use_a_boolean_env_flag(self):
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
         self.assertNotRegex(workflow, r'(?m)^\s+if: .*secrets\.')
@@ -138,7 +68,7 @@ class WorkflowGuardTests(unittest.TestCase):
 
     def test_quality_gates_report_failures_without_weakening_them(self):
         workflow = (ROOT / '.github/workflows/ci.yml').read_text()
-        quality = workflow.split('  quality:\n', 1)[1].split('\n  release-automation:', 1)[0]
+        quality = workflow.split('  quality:\n', 1)[1].split('\n  build-tooling:', 1)[0]
         steps = re.split(r'^      - name: ', quality, flags=re.MULTILINE)[1:]
         self.assertGreaterEqual(len(steps), 15)
         for step in steps:

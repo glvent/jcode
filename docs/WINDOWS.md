@@ -127,7 +127,6 @@ Windows is covered by:
 
 - `.github/workflows/ci.yml`: release build, test compilation, targeted platform tests, runtime smoke tests, lifecycle end-to-end tests, installer verification, and PowerShell syntax checks.
 - `.github/workflows/windows-smoke.yml`: manually dispatchable x64 and ARM64 smoke validation.
-- `.github/workflows/release.yml`: x64 and ARM64 builds, managed signing required for Windows publication, signature verification, packaging, and checksums. Every platform and architecture publishes independently, so a Windows failure cannot block any successful Unix asset.
 
 ## Architecture notes
 

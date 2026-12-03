@@ -1,7 +1,7 @@
 # Native artifact handoff validation
 
 `native-handoff.yml` is an opt-in experiment, **not a release publisher**. It does
-not modify `release.yml`, create tags, upload release assets, or bypass the
+not create tags, upload release assets, or bypass the
 release source / exact-commit CI gates. Windows native builds, Azure OIDC
 Artifact Signing, and the release draft/publish path remain unchanged.
 

@@ -287,21 +287,6 @@ impl BuildRequest {
             .collect())
     }
 
-    fn public_build_notes(&self) -> Option<String> {
-        let mut highlights = Vec::new();
-        for notes in self.release_notes.iter().cloned().chain(
-            Self::attached_watchers(&self.request_id)
-                .unwrap_or_default()
-                .into_iter()
-                .filter_map(|w| w.release_notes),
-        ) {
-            if !highlights.contains(&notes) {
-                highlights.push(notes);
-            }
-        }
-        (!highlights.is_empty()).then(|| highlights.join("\n"))
-    }
-
     fn find_duplicate_pending(worktree_scope: &str, dedupe_key: &str) -> Result<Option<Self>> {
         Ok(Self::pending_requests_for_scope(worktree_scope)?
             .into_iter()
@@ -533,7 +518,7 @@ impl SelfDevTool {
                     "release_notes".into(),
                     json!({
                         "type": "string",
-                        "description": "Optional public highlights for async prerelease publishing on pushed master commits. If omitted, highlights are auto-generated from commit subjects."
+                        "description": "Optional notes stored with the local build request."
                     }),
                 );
             }
@@ -610,9 +595,7 @@ impl Tool for SelfDevTool {
             // Available in every session.
             "enter" => self.do_enter(params.prompt, &ctx).await,
             "setup" => self.do_setup(&ctx).await,
-            "logs" if is_selfdev => {
-                logs::output(SelfDevTool::resolve_repo_dir(ctx.working_dir.as_deref())).await
-            }
+            "logs" if is_selfdev => logs::output(),
             "logs" => Ok(ToolOutput::new(SelfDevTool::selfdev_only_action_message(
                 "logs",
             ))),
