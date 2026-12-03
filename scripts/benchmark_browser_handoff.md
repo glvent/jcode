@@ -8,7 +8,7 @@ from the optional natural-default trigger experiment.
 
 ## Coordinator preparation and execution
 
-1. Build the TUI binary with the desired browser changes. Use the exact built
+1. Build the Jcode binary with the desired browser changes. Use the exact built
    binary path, not the launcher symlink. The harness records its resolved path
    and SHA-256 and explicitly launches that binary's isolated daemon.
 2. Check browser readiness and set up only if necessary. Create one disposable

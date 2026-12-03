@@ -10,7 +10,7 @@
 #   4. commit blast      - simulate HEAD moving (JCODE_BUILD_GIT_HASH change),
 #                          which reruns jcode-build-meta's build script and
 #                          recompiles every crate that depends on it
-#                          (base, app-core, tui, setup-hints, telemetry-core, root)
+#                          (base, app-core, telemetry-core, root)
 #
 # Touches are reverted after each run. Requires a clean-enough tree that
 # `scripts/dev_cargo.sh build --profile selfdev -p jcode --bin jcode` succeeds.
