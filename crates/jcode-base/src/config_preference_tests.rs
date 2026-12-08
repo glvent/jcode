@@ -71,7 +71,7 @@ fn unknown_update_channel_value_falls_back_to_stable_instead_of_failing_parse() 
 
     // Other settings in the same config must survive the fallback.
     let cfg: Config = toml::from_str(
-        "[features]\nupdate_channel = \"manual\"\nmemory = false\n\n[display]\ncentered = true\n",
+        "[features]\nupdate_channel = \"manual\"\nmemory = false\n\n[display]\nemoji = false\n",
     )
     .expect("config with unknown update_channel should parse");
     assert_eq!(
@@ -79,7 +79,7 @@ fn unknown_update_channel_value_falls_back_to_stable_instead_of_failing_parse() 
         crate::config::UpdateChannel::Stable
     );
     assert!(!cfg.features.memory);
-    assert!(cfg.display.centered);
+    assert!(!cfg.display.emoji);
 }
 
 #[test]

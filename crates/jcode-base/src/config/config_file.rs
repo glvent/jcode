@@ -75,12 +75,9 @@ impl Config {
 
         let content = std::fs::read_to_string(&path)
             .map_err(|e| anyhow::anyhow!("Failed to read config file {}: {}", path.display(), e))?;
-        let mut config = toml::from_str::<Self>(&content).map_err(|e| {
+        let config = toml::from_str::<Self>(&content).map_err(|e| {
             anyhow::anyhow!("Failed to parse config file {}: {}", path.display(), e)
         })?;
-        config.display.apply_legacy_compat();
-        // An explicit discovery opt-out is authoritative. Older saves wrote the
-        // default endpoint too, so table shape cannot establish user intent.
         Ok(Some(config))
     }
 
@@ -229,15 +226,6 @@ impl Config {
         Ok(())
     }
 
-    /// Update the persisted default alignment preference.
-    pub fn set_display_centered(centered: bool) -> anyhow::Result<()> {
-        let mut cfg = Self::load_for_update()?;
-        cfg.display.centered = centered;
-        cfg.save()?;
-        crate::logging::info(&format!("Saved display.centered to config: {}", centered));
-        Ok(())
-    }
-
     /// Update the persisted reasoning display mode preference.
     pub fn set_reasoning_display(mode: ReasoningDisplayMode) -> anyhow::Result<()> {
         let mut cfg = Self::load_for_update()?;
@@ -246,63 +234,6 @@ impl Config {
         crate::logging::info(&format!(
             "Saved display.reasoning_display to config: {}",
             mode.label()
-        ));
-        Ok(())
-    }
-
-    /// Update the persisted compact-notifications preference.
-    pub fn set_compact_notifications(compact: bool) -> anyhow::Result<()> {
-        let mut cfg = Self::load_for_update()?;
-        cfg.display.compact_notifications = compact;
-        cfg.save()?;
-        crate::logging::info(&format!(
-            "Saved display.compact_notifications to config: {}",
-            compact
-        ));
-        Ok(())
-    }
-
-    /// Update the persisted pinned-todos preference.
-    pub fn set_pin_todos(pin: bool) -> anyhow::Result<()> {
-        let mut cfg = Self::load_for_update()?;
-        cfg.display.pin_todos = pin;
-        cfg.save()?;
-        crate::logging::info(&format!("Saved display.pin_todos to config: {}", pin));
-        Ok(())
-    }
-
-    /// Update the persisted show-agentgrep-output preference.
-    pub fn set_show_agentgrep_output(show: bool) -> anyhow::Result<()> {
-        let mut cfg = Self::load_for_update()?;
-        cfg.display.show_agentgrep_output = show;
-        cfg.save()?;
-        crate::logging::info(&format!(
-            "Saved display.show_agentgrep_output to config: {}",
-            show
-        ));
-        Ok(())
-    }
-
-    /// Update the persisted LaTeX rendering mode.
-    pub fn set_latex_rendering(mode: LatexRenderingMode) -> anyhow::Result<()> {
-        let mut cfg = Self::load_for_update()?;
-        cfg.display.latex_rendering = mode;
-        cfg.save()?;
-        crate::logging::info(&format!(
-            "Saved display.latex_rendering to config: {}",
-            mode.as_str()
-        ));
-        Ok(())
-    }
-
-    /// Update the persisted tool-call-details preference.
-    pub fn set_tool_call_details(show: bool) -> anyhow::Result<()> {
-        let mut cfg = Self::load_for_update()?;
-        cfg.display.tool_call_details = show;
-        cfg.save()?;
-        crate::logging::info(&format!(
-            "Saved display.tool_call_details to config: {}",
-            show
         ));
         Ok(())
     }
@@ -391,91 +322,6 @@ impl Config {
             Err(err) => {
                 crate::logging::warn(&format!(
                     "swarm_spawn_mode migration failed to write config: {err}"
-                ));
-                false
-            }
-        }
-    }
-
-    /// One-time migration: flip a persisted `idle_animation = true` to `false`.
-    ///
-    /// The idle animation is being turned off for everyone. Users who toggled
-    /// it on earlier (or had the old `true` default baked in by a full
-    /// `Config::save()`) get flipped off once. This rewrites exactly that one
-    /// line (preserving the rest of the file byte-for-byte) and drops a marker
-    /// so it runs at most once. A user who explicitly re-enables it after the
-    /// migration is never flipped again.
-    ///
-    /// Returns `true` when it rewrote the config. Best-effort: errors are
-    /// logged and swallowed.
-    pub fn migrate_idle_animation_off_once() -> bool {
-        let Ok(dir) = jcode_dir() else {
-            return false;
-        };
-        let marker = dir.join("migrations").join("idle-animation-off");
-        if marker.exists() {
-            return false;
-        }
-        let write_marker = || {
-            if let Some(parent) = marker.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            let _ = std::fs::write(&marker, "idle_animation forced migration: true -> false\n");
-        };
-
-        let path = dir.join("config.toml");
-        let Ok(content) = std::fs::read_to_string(&path) else {
-            // No config file (fresh install): nothing to migrate.
-            write_marker();
-            return false;
-        };
-
-        let mut changed = false;
-        let migrated: Vec<String> = content
-            .lines()
-            .map(|line| {
-                if changed {
-                    return line.to_string();
-                }
-                let trimmed = line.trim_start();
-                let Some(rest) = trimmed.strip_prefix("idle_animation") else {
-                    return line.to_string();
-                };
-                let Some(value) = rest.trim_start().strip_prefix('=') else {
-                    return line.to_string();
-                };
-                let value = value.split('#').next().unwrap_or("");
-                if value.trim() == "true" {
-                    changed = true;
-                    let indent = &line[..line.len() - trimmed.len()];
-                    format!("{indent}idle_animation = false")
-                } else {
-                    line.to_string()
-                }
-            })
-            .collect();
-
-        if !changed {
-            write_marker();
-            return false;
-        }
-
-        let mut new_content = migrated.join("\n");
-        if content.ends_with('\n') {
-            new_content.push('\n');
-        }
-        match std::fs::write(&path, new_content) {
-            Ok(()) => {
-                Self::invalidate_cache();
-                write_marker();
-                crate::logging::info(
-                    "Migrated idle_animation \"true\" to \"false\" in config.toml",
-                );
-                true
-            }
-            Err(err) => {
-                crate::logging::warn(&format!(
-                    "idle_animation migration failed to write config: {err}"
                 ));
                 false
             }
@@ -720,14 +566,14 @@ mod issue_1056_tests {
         let path = home.path().join("config.toml");
         std::fs::write(
             &path,
-            "[features]\nmemory = false\n[display]\ncentered = true\n",
+            "[features]\nmemory = false\n[display]\nemoji = false\n",
         )
         .unwrap();
         Config::set_update_channel(super::UpdateChannel::Preview).unwrap();
         let saved: Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(saved.features.update_channel, super::UpdateChannel::Preview);
         assert!(!saved.features.memory);
-        assert!(saved.display.centered);
+        assert!(!saved.display.emoji);
         Config::set_update_channel(super::UpdateChannel::Stable).unwrap();
         let saved: Config = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(saved.features.update_channel, super::UpdateChannel::Stable);

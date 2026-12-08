@@ -260,7 +260,7 @@ fn config_set(path: &Path, key: &str, raw: &str) -> Result<()> {
     let mut schema = serde_json::to_value(crate::config::Config::default())?;
     let parts: Vec<_> = key.split('.').collect();
     if parts.len() < 2 || parts.iter().any(|p| p.is_empty()) {
-        bail!("Use a known dotted config key such as display.centered");
+        bail!("Use a known dotted config key such as display.emoji");
     }
     let mut target = &mut schema;
     for part in &parts {
@@ -557,12 +557,17 @@ mod tests {
     fn config_set_preserves_unknown_tables_and_rejects_bad_values() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
-        std::fs::write(&path, "[custom]\nkeep = 42\n[display]\ncentered = false\n").unwrap();
-        config_set(&path, "display.centered", "true").unwrap();
+        std::fs::write(
+            &path,
+            "[custom]\nkeep = 42\n[display]\nemoji = true\ntheme = \"dark\"\n",
+        )
+        .unwrap();
+        config_set(&path, "display.emoji", "false").unwrap();
         let saved = std::fs::read_to_string(&path).unwrap();
         assert!(saved.contains("keep = 42"));
-        assert!(saved.contains("centered = true"));
-        assert!(config_set(&path, "display.centered", "not-a-bool").is_err());
+        assert!(saved.contains("emoji = false"));
+        assert!(saved.contains("theme = \"dark\""));
+        assert!(config_set(&path, "display.emoji", "not-a-bool").is_err());
         assert!(config_set(&path, "display.not_a_setting", "true").is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), saved);
         config_set(&path, "provider.openai_service_tier", "priority").unwrap();
@@ -599,7 +604,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
         std::fs::write(&path, "[broken").unwrap();
-        assert!(config_set(&path, "display.centered", "true").is_err());
+        assert!(config_set(&path, "display.emoji", "true").is_err());
         assert_eq!(std::fs::read_to_string(path).unwrap(), "[broken");
     }
 

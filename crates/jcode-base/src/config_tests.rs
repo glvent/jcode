@@ -1,7 +1,6 @@
 use super::{
-    AmbientConfig, Config, DiffDisplayMode, DisplayConfig, HookCommands, LatexRenderingMode,
-    McpToolsMode, ProviderConfig, SwarmSpawnMode, ToolConfig, config_env_fingerprint,
-    populate_context_limits_from_config_ref,
+    AmbientConfig, Config, DisplayConfig, HookCommands, McpToolsMode, ProviderConfig,
+    SwarmSpawnMode, ToolConfig, config_env_fingerprint, populate_context_limits_from_config_ref,
 };
 use std::ffi::OsString;
 use std::path::Path;
@@ -180,9 +179,6 @@ fn auto_poke_environment_override_uses_standard_boolean_values() {
 
     restore_env_var("JCODE_AUTO_POKE", previous);
 }
-
-#[path = "config_latex_tests.rs"]
-mod latex;
 
 #[test]
 fn swarm_max_concurrent_agents_parses_and_allows_zero_for_unbounded() {
@@ -826,15 +822,15 @@ fn global_config_cache_reloads_after_manual_file_edit() {
 
     let path = Config::path().expect("config path");
     std::fs::create_dir_all(path.parent().expect("config parent")).expect("create config parent");
-    std::fs::write(&path, "[display]\ncentered = false\n").expect("write initial config");
+    std::fs::write(&path, "[display]\nemoji = false\n").expect("write initial config");
 
-    assert!(!crate::config::config().display.centered);
+    assert!(!crate::config::config().display.emoji);
 
     // Different length as well as mtime so the metadata fingerprint notices the
     // manual edit even on filesystems with coarse timestamp resolution.
-    std::fs::write(&path, "[display]\ncentered = true\n# edited\n").expect("edit config");
+    std::fs::write(&path, "[display]\nemoji = true\n# edited\n").expect("edit config");
 
-    assert!(crate::config::config().display.centered);
+    assert!(crate::config::config().display.emoji);
 
     restore_env_var("JCODE_HOME", prev_home);
     Config::invalidate_cache();
@@ -849,13 +845,13 @@ fn config_save_invalidates_global_config_cache() {
     Config::invalidate_cache();
 
     let mut cfg = Config::default();
-    cfg.display.centered = false;
+    cfg.display.emoji = false;
     cfg.save().expect("save initial config");
-    assert!(!crate::config::config().display.centered);
+    assert!(!crate::config::config().display.emoji);
 
-    cfg.display.centered = true;
+    cfg.display.emoji = true;
     cfg.save().expect("save updated config");
-    assert!(crate::config::config().display.centered);
+    assert!(crate::config::config().display.emoji);
 
     restore_env_var("JCODE_HOME", prev_home);
     Config::invalidate_cache();
@@ -866,47 +862,47 @@ fn config_env_fingerprint_ignores_runtime_only_jcode_vars() {
     let _guard = crate::storage::lock_test_env();
     let prev_runtime_provider = std::env::var_os("JCODE_RUNTIME_PROVIDER");
     let prev_active_provider = std::env::var_os("JCODE_ACTIVE_PROVIDER");
-    let prev_display_centered = std::env::var_os("JCODE_DISPLAY_CENTERED");
+    let prev_show_thinking = std::env::var_os("JCODE_SHOW_THINKING");
 
     crate::env::remove_var("JCODE_RUNTIME_PROVIDER");
     crate::env::remove_var("JCODE_ACTIVE_PROVIDER");
-    crate::env::remove_var("JCODE_DISPLAY_CENTERED");
+    crate::env::remove_var("JCODE_SHOW_THINKING");
     let baseline = config_env_fingerprint();
 
     crate::env::set_var("JCODE_RUNTIME_PROVIDER", "openai");
     crate::env::set_var("JCODE_ACTIVE_PROVIDER", "openai");
     assert_eq!(baseline, config_env_fingerprint());
 
-    crate::env::set_var("JCODE_DISPLAY_CENTERED", "1");
+    crate::env::set_var("JCODE_SHOW_THINKING", "1");
     assert_ne!(baseline, config_env_fingerprint());
 
     restore_env_var("JCODE_RUNTIME_PROVIDER", prev_runtime_provider);
     restore_env_var("JCODE_ACTIVE_PROVIDER", prev_active_provider);
-    restore_env_var("JCODE_DISPLAY_CENTERED", prev_display_centered);
+    restore_env_var("JCODE_SHOW_THINKING", prev_show_thinking);
 }
 
-// Changing the resume override must invalidate the cached configuration.
+// Changing a display override must invalidate the cached configuration.
 #[test]
-fn config_cache_reloads_after_resume_open_elsewhere_changes() {
+fn config_cache_reloads_after_reasoning_display_changes() {
     let _guard = crate::storage::lock_test_env();
     let prev_home = std::env::var_os("JCODE_HOME");
-    let prev_resume = std::env::var_os("JCODE_RESUME_OPEN_ELSEWHERE");
+    let prev_reasoning = std::env::var_os("JCODE_REASONING_DISPLAY");
     let dir = tempfile::TempDir::new().expect("tempdir");
     crate::env::set_var("JCODE_HOME", dir.path());
-    crate::env::set_var("JCODE_RESUME_OPEN_ELSEWHERE", "off");
+    crate::env::set_var("JCODE_REASONING_DISPLAY", "off");
     Config::invalidate_cache();
 
-    let before = crate::config::config().display.resume_open_elsewhere;
-    crate::env::set_var("JCODE_RESUME_OPEN_ELSEWHERE", "replace");
-    let after = crate::config::config().display.resume_open_elsewhere;
+    let before = crate::config::config().display.reasoning_display();
+    crate::env::set_var("JCODE_REASONING_DISPLAY", "current");
+    let after = crate::config::config().display.reasoning_display();
 
     // Restore process-wide state before checking the result, even on failure.
     restore_env_var("JCODE_HOME", prev_home);
-    restore_env_var("JCODE_RESUME_OPEN_ELSEWHERE", prev_resume);
+    restore_env_var("JCODE_REASONING_DISPLAY", prev_reasoning);
     Config::invalidate_cache();
 
-    assert_eq!(before, jcode_config_types::ResumeOpenElsewhere::Off);
-    assert_eq!(after, jcode_config_types::ResumeOpenElsewhere::Replace);
+    assert_eq!(before, jcode_config_types::ReasoningDisplayMode::Off);
+    assert_eq!(after, jcode_config_types::ReasoningDisplayMode::Current);
 }
 
 #[test]
@@ -975,16 +971,6 @@ fn test_ambient_visible_defaults_to_true() {
 }
 
 #[test]
-fn test_display_auto_server_reload_defaults_to_true() {
-    assert!(DisplayConfig::default().auto_server_reload);
-}
-
-#[test]
-fn test_display_alignment_defaults_to_left() {
-    assert!(!DisplayConfig::default().centered);
-}
-
-#[test]
 fn display_emoji_defaults_on_and_deserializes_off() {
     assert!(DisplayConfig::default().emoji);
     let cfg: Config = toml::from_str("[display]\nemoji = false\n").expect("config parses");
@@ -1048,46 +1034,6 @@ fn test_provider_failover_disabled_aliases_parse_as_manual() {
 }
 
 #[test]
-fn test_native_scrollbars_default_to_enabled() {
-    let display = DisplayConfig::default();
-    assert!(display.native_scrollbars.chat);
-    assert!(display.native_scrollbars.side_panel);
-}
-
-#[test]
-fn test_copy_badge_alt_label_defaults_to_auto_and_deserializes() {
-    assert!(DisplayConfig::default().copy_badge_alt_label.is_empty());
-
-    let cfg: Config = toml::from_str(
-        r#"
-        [display]
-        copy_badge_alt_label = "Option"
-        "#,
-    )
-    .expect("config should deserialize");
-
-    assert_eq!(cfg.display.copy_badge_alt_label, "Option");
-}
-
-#[test]
-fn test_env_override_auto_server_reload() {
-    let _guard = crate::storage::lock_test_env();
-    let prev = std::env::var_os("JCODE_AUTO_SERVER_RELOAD");
-    crate::env::set_var("JCODE_AUTO_SERVER_RELOAD", "false");
-
-    let mut cfg = Config::default();
-    cfg.apply_env_overrides();
-
-    assert!(!cfg.display.auto_server_reload);
-
-    if let Some(prev) = prev {
-        crate::env::set_var("JCODE_AUTO_SERVER_RELOAD", prev);
-    } else {
-        crate::env::remove_var("JCODE_AUTO_SERVER_RELOAD");
-    }
-}
-
-#[test]
 fn no_emoji_environment_override_disables_emoji() {
     let _guard = crate::storage::lock_test_env();
     let prev = std::env::var_os("JCODE_NO_EMOJI");
@@ -1102,77 +1048,6 @@ fn no_emoji_environment_override_disables_emoji() {
     assert!(cfg.display.emoji);
 
     restore_env_var("JCODE_NO_EMOJI", prev);
-}
-
-#[test]
-fn test_env_override_native_scrollbars() {
-    let _guard = crate::storage::lock_test_env();
-    let prev_chat = std::env::var_os("JCODE_CHAT_NATIVE_SCROLLBAR");
-    let prev_side = std::env::var_os("JCODE_SIDE_PANEL_NATIVE_SCROLLBAR");
-    crate::env::set_var("JCODE_CHAT_NATIVE_SCROLLBAR", "true");
-    crate::env::set_var("JCODE_SIDE_PANEL_NATIVE_SCROLLBAR", "false");
-
-    let mut cfg = Config::default();
-    cfg.apply_env_overrides();
-
-    assert!(cfg.display.native_scrollbars.chat);
-    assert!(!cfg.display.native_scrollbars.side_panel);
-
-    if let Some(prev) = prev_chat {
-        crate::env::set_var("JCODE_CHAT_NATIVE_SCROLLBAR", prev);
-    } else {
-        crate::env::remove_var("JCODE_CHAT_NATIVE_SCROLLBAR");
-    }
-    if let Some(prev) = prev_side {
-        crate::env::set_var("JCODE_SIDE_PANEL_NATIVE_SCROLLBAR", prev);
-    } else {
-        crate::env::remove_var("JCODE_SIDE_PANEL_NATIVE_SCROLLBAR");
-    }
-}
-
-#[test]
-fn test_removed_pinned_diff_mode_falls_back_inline() {
-    let cfg: Config = toml::from_str(
-        "[display]\ndiff_mode = 'pinned'\ndiff_line_wrap = false\ncentered = true\n",
-    )
-    .expect("legacy pinned diff settings must not invalidate the config");
-    assert_eq!(cfg.display.diff_mode, DiffDisplayMode::Inline);
-    assert!(cfg.display.centered, "unrelated settings must survive");
-}
-
-#[test]
-fn test_env_override_removed_pinned_diff_mode_is_ignored() {
-    let _guard = crate::storage::lock_test_env();
-    let prev = std::env::var_os("JCODE_DIFF_MODE");
-    for removed in ["pinned", "pin"] {
-        crate::env::set_var("JCODE_DIFF_MODE", removed);
-        let mut cfg = Config::default();
-        cfg.apply_env_overrides();
-        assert_eq!(cfg.display.diff_mode, DiffDisplayMode::Inline);
-
-        cfg.display.diff_mode = DiffDisplayMode::File;
-        cfg.apply_env_overrides();
-        assert_eq!(cfg.display.diff_mode, DiffDisplayMode::File);
-    }
-    restore_env_var("JCODE_DIFF_MODE", prev);
-}
-
-#[test]
-fn test_env_override_diff_mode_full_inline() {
-    let _guard = crate::storage::lock_test_env();
-    let prev = std::env::var_os("JCODE_DIFF_MODE");
-    crate::env::set_var("JCODE_DIFF_MODE", "full-inline");
-
-    let mut cfg = Config::default();
-    cfg.apply_env_overrides();
-
-    assert_eq!(cfg.display.diff_mode, DiffDisplayMode::FullInline);
-
-    if let Some(prev) = prev {
-        crate::env::set_var("JCODE_DIFF_MODE", prev);
-    } else {
-        crate::env::remove_var("JCODE_DIFF_MODE");
-    }
 }
 
 #[path = "config_preference_tests.rs"]
@@ -1283,7 +1158,7 @@ fn migrate_legacy_swarm_spawn_mode_flips_visible_to_inline_once() {
     crate::env::set_var("JCODE_HOME", dir.path());
 
     let config_path = dir.path().join("config.toml");
-    let original = "[display]\ncentered = true\n\n[agents]\nswarm_spawn_mode = \"visible\"\nswarm_max_concurrent_agents = 32\n";
+    let original = "[display]\nemoji = false\n\n[agents]\nswarm_spawn_mode = \"visible\"\nswarm_max_concurrent_agents = 32\n";
     std::fs::write(&config_path, original).expect("write config");
 
     assert!(
@@ -1296,7 +1171,7 @@ fn migrate_legacy_swarm_spawn_mode_flips_visible_to_inline_once() {
         "spawn mode should be flipped to inline: {migrated}"
     );
     // The rest of the file is untouched.
-    assert!(migrated.contains("centered = true"));
+    assert!(migrated.contains("emoji = false"));
     assert!(migrated.contains("swarm_max_concurrent_agents = 32"));
     let parsed: Config = toml::from_str(&migrated).expect("migrated config parses");
     assert_eq!(parsed.agents.swarm_spawn_mode, SwarmSpawnMode::Inline);
@@ -1341,74 +1216,6 @@ fn migrate_legacy_swarm_spawn_mode_noops_without_visible_value() {
     assert!(!Config::migrate_legacy_swarm_spawn_mode_once());
     let content = std::fs::read_to_string(&config_path).expect("read config");
     assert!(content.contains("swarm_spawn_mode = \"headless\""));
-
-    restore_env_var("JCODE_HOME", prev_home);
-}
-
-#[test]
-fn migrate_idle_animation_off_flips_true_to_false_once() {
-    let _guard = crate::storage::lock_test_env();
-    let prev_home = std::env::var_os("JCODE_HOME");
-    let dir = tempfile::TempDir::new().expect("tempdir");
-    crate::env::set_var("JCODE_HOME", dir.path());
-
-    let config_path = dir.path().join("config.toml");
-    let original = "[display]\ncentered = true\nidle_animation = true\nanimation_fps = 60\n";
-    std::fs::write(&config_path, original).expect("write config");
-
-    assert!(
-        Config::migrate_idle_animation_off_once(),
-        "migration should rewrite an enabled idle animation"
-    );
-    let migrated = std::fs::read_to_string(&config_path).expect("read config");
-    assert!(
-        migrated.contains("idle_animation = false"),
-        "idle animation should be flipped off: {migrated}"
-    );
-    // The rest of the file is untouched.
-    assert!(migrated.contains("centered = true"));
-    assert!(migrated.contains("animation_fps = 60"));
-    let parsed: Config = toml::from_str(&migrated).expect("migrated config parses");
-    assert!(!parsed.display.idle_animation);
-
-    // Marker written: a later explicit re-enable survives future launches.
-    std::fs::write(&config_path, "[display]\nidle_animation = true\n").expect("write config");
-    assert!(
-        !Config::migrate_idle_animation_off_once(),
-        "migration must run at most once"
-    );
-    let content = std::fs::read_to_string(&config_path).expect("read config");
-    assert!(content.contains("idle_animation = true"));
-
-    restore_env_var("JCODE_HOME", prev_home);
-}
-
-#[test]
-fn migrate_idle_animation_off_noops_without_enabled_value() {
-    let _guard = crate::storage::lock_test_env();
-    let prev_home = std::env::var_os("JCODE_HOME");
-    let dir = tempfile::TempDir::new().expect("tempdir");
-    crate::env::set_var("JCODE_HOME", dir.path());
-
-    // No config file at all: no migration, but the marker is written.
-    assert!(!Config::migrate_idle_animation_off_once());
-    assert!(
-        dir.path()
-            .join("migrations")
-            .join("idle-animation-off")
-            .exists(),
-        "marker should be written even when there is nothing to migrate"
-    );
-
-    // Already-false values are never rewritten (fresh home to bypass marker).
-    let dir2 = tempfile::TempDir::new().expect("tempdir");
-    crate::env::set_var("JCODE_HOME", dir2.path());
-    let config_path = dir2.path().join("config.toml");
-    let original = "[display]\nidle_animation = false\n";
-    std::fs::write(&config_path, original).expect("write config");
-    assert!(!Config::migrate_idle_animation_off_once());
-    let content = std::fs::read_to_string(&config_path).expect("read config");
-    assert_eq!(content, original);
 
     restore_env_var("JCODE_HOME", prev_home);
 }
@@ -1526,7 +1333,7 @@ fn cli_config_save_round_trips_desktop_tables() {
     let path = dir.path().join("config.toml");
     std::fs::write(
         &path,
-        "[display]\ncentered = false\n\n[desktop.voice]\nglobal_hold = true\n\
+        "[display]\nemoji = false\n\n[desktop.voice]\nglobal_hold = true\n\
          global_devices = [\"/dev/input/event3\"]\n\n[desktop.appearance]\ntheme = \"warm-neutral\"\n",
     )
     .unwrap();
@@ -1546,7 +1353,7 @@ fn cli_config_save_round_trips_desktop_tables() {
     );
 
     // Configs without Desktop tables stay free of an empty [desktop] header.
-    std::fs::write(&path, "[display]\ncentered = false\n").unwrap();
+    std::fs::write(&path, "[display]\nemoji = false\n").unwrap();
     Config::set_default_model(Some("gpt-test"), None).expect("save");
     assert!(!std::fs::read_to_string(&path).unwrap().contains("[desktop"));
 
@@ -1580,16 +1387,19 @@ fn global_voice_devices_fall_back_to_desktop_selection() {
 #[path = "config_tests/default_provider.rs"]
 mod default_provider;
 
-/// `display.overscroll_status` was removed; configs that still set it (users
-/// had `"on"` written by older versions) must load without losing settings.
+/// Client-owned `[display]` keys (TUI and Desktop settings) load without
+/// affecting the headless fields.
 #[test]
-fn removed_overscroll_status_key_still_loads_config() {
+fn client_owned_display_keys_still_load_config() {
     let config = toml::from_str::<Config>(
-        "[display]\ncentered = true\noverscroll_status = \"on\"\nusage_display = \"used\"\n",
+        "[display]\nemoji = false\ncentered = true\noverscroll_status = \"on\"\n",
     )
-    .expect("legacy key must not break config");
-    assert!(config.display.centered);
-    assert_eq!(config.display.usage_display, "used");
+    .expect("client-owned keys must not break config");
+    assert!(!config.display.emoji);
+    assert_eq!(
+        config.display.client_settings["centered"].as_bool(),
+        Some(true)
+    );
 }
 #[test]
 fn tool_auto_background_timeout_configuration() {
